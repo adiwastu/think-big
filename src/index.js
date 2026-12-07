@@ -256,7 +256,7 @@ const PAGE = `<!doctype html>
         <wired-card id="pcSubBtn" class="pcTile" role="button" tabindex="0" aria-label="SUBSETS — pick the letters"><span class="pt">SUBSETS</span></wired-card>
       </div>
       <div id="pcSubPanel" hidden>
-        <div class="hint" style="margin-top:16px">drill only pairs built from these letters &mdash; a single letter drills every pair containing it:</div>
+        <div class="hint" style="margin-top:16px">drill every pair containing any of these letters:</div>
         <div id="pcSubList" class="pcLetters"></div>
         <div class="row" style="margin-top:14px">
           <wired-button id="pcSubStart" style="color:#0055ff">Start</wired-button>
@@ -868,21 +868,18 @@ window.__COMMS__ = __COMMS_JSON__;
   });
   $("pairsBtn").onclick = function () { nav("pairs"); };
   // ---- drill scope chooser: ALL, or a subset of letters. The subset restricts
-  // the weighted pool to pairs whose BOTH letters are picked (a lone letter
-  // drills its double). Selection persists per device.
+  // the weighted pool to every pair containing AT LEAST ONE of the picked
+  // letters (open pool). Selection persists per device.
   var pcScope = null, pcLetters = null;
   var LS_PCSEL = "mt.drillsel.v1";
   function drillPool() {
     var keys = drillable();
     if (pcScope !== "sub" || !pcLetters || !pcLetters.length) return keys;
-    if (pcLetters.length === 1) {
-      // a lone letter can only pair with itself in a closed subset (useless),
-      // so it opens up: drill every pair CONTAINING that letter
-      var L = pcLetters[0];
-      return keys.filter(function (k) { return k.charAt(0) === L || k.charAt(1) === L; });
-    }
+    // a subset drills every pair CONTAINING any of the chosen letters —
+    // A + U gives AU/UA/AA/UU but also UB, AS, AW, UK, ... (open pool, like
+    // the single-letter case; closed AND-pools are useless for memo drilling)
     return keys.filter(function (k) {
-      return pcLetters.indexOf(k.charAt(0)) >= 0 && pcLetters.indexOf(k.charAt(1)) >= 0;
+      return pcLetters.indexOf(k.charAt(0)) >= 0 || pcLetters.indexOf(k.charAt(1)) >= 0;
     });
   }
   function showChoose() {
@@ -906,11 +903,9 @@ window.__COMMS__ = __COMMS_JSON__;
   function pcSubCount() {
     var sel = subChecked(), n = 0, keys = drillable();
     if (!sel.length) { $("pcSubCount").textContent = "pick at least one letter"; return; }
-    var open = sel.length === 1, L = open ? sel[0] : null;
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
-      if (open) { if (k.charAt(0) === L || k.charAt(1) === L) n++; }
-      else if (sel.indexOf(k.charAt(0)) >= 0 && sel.indexOf(k.charAt(1)) >= 0) n++;
+      if (sel.indexOf(k.charAt(0)) >= 0 || sel.indexOf(k.charAt(1)) >= 0) n++;
     }
     $("pcSubCount").textContent = n + " pairs available";
   }

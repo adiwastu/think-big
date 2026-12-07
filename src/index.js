@@ -27,7 +27,7 @@ const PAGE = `<!doctype html>
 <meta name="theme-color" content="#fafbf9">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Gloria+Hallelujah&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400..900;1,400..900&family=JetBrains+Mono:wght@400..800&display=swap" rel="stylesheet">
 <script type="module" src="https://esm.sh/wired-elements@3.0.0-rc.6"></script>
 <style>
   :root {
@@ -39,7 +39,7 @@ const PAGE = `<!doctype html>
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
-  body { margin:0; background:var(--ink); color:var(--paper); font-family:"Gloria Hallelujah", cursive; font-size:18px; line-height:1.45; overflow-x:hidden; }
+  body { margin:0; background:var(--ink); color:var(--paper); font-family:"Inter", system-ui, sans-serif; font-feature-settings:"cv11", "ss01"; font-size:18px; line-height:1.45; overflow-x:hidden; }
   .wrap { max-width: 640px; margin: 0 auto; padding: 20px 20px 72px; position:relative; }
   /* torn-ticket edge: a fine serpentine line running down both sides of the
      content column (the gofunc.xyz look) */
@@ -207,12 +207,11 @@ const PAGE = `<!doctype html>
   .pcLetters button { font-family:"JetBrains Mono", monospace; font-weight:700; font-size:1rem; min-width:44px; padding:9px 0; background:var(--ink2); color:var(--paper); box-shadow:inset 0 0 0 1.5px var(--line); }
   .pcLetters button.on { background:var(--blue); color:#fff; box-shadow:none; }
 
-  /* wired-style: handwritten faces everywhere (Gloria Hallelujah) */
-  h1.brand, #timer, .pl, .grow .gp, .kp, #pcWrap .stamp, #pcPair, .extile .exp, .tile .tp, #lbPair, .libsec h3, wired-button, wired-input {
-    font-family:"Gloria Hallelujah", cursive;
+  /* normal-font pass: same display list, but JetBrains Mono heavy (main's gofunc style) */
+  h1.brand, #timer, .pl, .grow .gp, .kp, #pcWrap .stamp, #pcPair, .extile .exp, .tile .tp, #lbPair, .libsec h3 {
+    font-family:"JetBrains Mono", monospace; font-weight:800;
   }
-  wired-button, wired-input { font-size:1.05rem; }
-  #pcPair { font-weight:400; }
+  wired-button, wired-input { font-size:1.05rem; font-family:inherit; }
 
   [hidden] { display:none !important; }
 </style>

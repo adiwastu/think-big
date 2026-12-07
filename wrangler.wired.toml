@@ -1,0 +1,12 @@
+# Preview deployment for the `wired` branch (sketchy hand-drawn remake).
+# Deploys to its own *.workers.dev URL — production (misc.saltmarshaudio.com)
+# stays on the default wrangler.toml. Deploy with:
+#   npx wrangler deploy -c wrangler.wired.toml
+name = "think-big-wired"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"

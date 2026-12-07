@@ -28,8 +28,11 @@ const PAGE = `<!doctype html>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400..900;1,400..900&family=JetBrains+Mono:wght@400..800&display=swap" rel="stylesheet">
+<script type="module" src="https://esm.sh/wired-elements@3.0.0-rc.6"></script>
 <style>
   :root {
+    /* wired-style sketch border for cards and panels */
+    --sketchline:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M11 6C36 3 63 5 89 5C95 5 96 9 95 28C96 54 94 71 96 87C96 93 91 95 71 94C49 96 27 94 13 95C7 95 4 91 5 73C3 51 5 33 4 15C4 8 7 7 11 6Z' fill='none' stroke='%23555555' stroke-width='2'/%3E%3C/svg%3E");
     /* gofunc.xyz-inspired: neutral grayscale + electric blue accent */
     --ink:#fafbf9; --ink2:#ffffff; --line:#e5e5e5; --paper:#171717; --dim:#737373;
     --green:#0c7d55; --red:#d3364d; --blue:#0055ff;
@@ -82,7 +85,7 @@ const PAGE = `<!doctype html>
 
   /* memo phase: the sticker sheet */
   #cards { display:flex; flex-wrap:wrap; gap:12px; margin:18px 0 20px; }
-  .card { background:var(--ink2); color:var(--paper); border:1px solid var(--line); border-radius:0; padding:20px 8px 16px; min-width:104px; flex:1 1 auto; text-align:center; box-shadow:0 2px 0 rgba(23,29,58,.08); animation:peel .22s both; }
+  .card { background:transparent; color:var(--paper); border:10px solid transparent; border-image-source:var(--sketchline); border-image-slice:30; border-image-width:10px; padding:20px 8px 16px; min-width:104px; flex:1 1 auto; text-align:center; animation:peel .22s both; }
   .card:nth-child(odd) { rotate:-1.2deg; }
   .card:nth-child(even) { rotate:1.1deg; }
   .card:nth-child(2) { animation-delay:.05s; } .card:nth-child(3) { animation-delay:.1s; }
@@ -125,10 +128,10 @@ const PAGE = `<!doctype html>
   #pcCard { position:absolute; inset:0; transform-style:preserve-3d; -webkit-transform-style:preserve-3d; transition:transform .32s cubic-bezier(.4,.1,.2,1); }
   #pcCard.flipped { transform:rotateY(180deg); }
   #pcCard.noanim { transition:none !important; }
-  .pcFace { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; background:var(--ink2); border:1px solid var(--line); border-radius:0; box-shadow:0 2px 0 rgba(23,29,58,.08); padding:44px 20px 36px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .pcFace { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; background:var(--ink2); border:10px solid transparent; border-image-source:var(--sketchline); border-image-slice:30; border-image-width:10px; padding:44px 20px 36px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
   /* the faces are coplanar; some phone GPUs ignore backface-visibility and the
-     away-facing face bleeds through mirrored — offset each face 1px toward its
-     own viewer side so the facing face always wins the z-sort */
+     front face bleeds through mirrored — offset each face 1px toward its own
+     viewer side so the facing face always wins the z-sort */
   .pcFace.pcFront { transform:translateZ(1px); }
   .pcFace.pcBack { transform:rotateY(180deg) translateZ(1px); }
   .pcFront .pcq { margin-top:16px; }
@@ -188,8 +191,8 @@ const PAGE = `<!doctype html>
   .sfCard .pl { font-size:3.2rem; }
   .sfCard .sfw { font-size:1.5rem; font-weight:600; }
   .sfCard .sff { color:var(--dim); font-size:.98rem; max-width:320px; }
-  button.sfMore { margin-top:10px; background:transparent; color:var(--dim); box-shadow:inset 0 0 0 1.5px var(--line); padding:9px 16px; border-radius:0; font-size:.85rem; font-weight:600; }
-  button.sfMore.on { color:#b8770f; box-shadow:inset 0 0 0 1.5px #b8770f; }
+  wired-button.sfMore { margin-top:10px; background:transparent; color:var(--dim); box-shadow:inset 0 0 0 1.5px var(--line); padding:9px 16px; border-radius:0; font-size:.85rem; font-weight:600; }
+  wired-button.sfMore.on { color:#b8770f; box-shadow:inset 0 0 0 1.5px #b8770f; }
   #lb { position:fixed; inset:0; z-index:60; background:rgba(23,23,23,.55); display:flex; align-items:center; justify-content:center; padding:20px; cursor:zoom-out; }
   #lbBox { background:var(--ink2); border-radius:0; box-shadow:0 12px 48px rgba(0,0,0,.4); padding:18px 18px 14px; text-align:center; max-width:300px; width:100%; cursor:default; }
   #lbImg { width:210px; height:210px; margin:0 auto 12px; }
@@ -200,7 +203,7 @@ const PAGE = `<!doctype html>
 
   /* drill entry: ALL / SUBSETS chooser + letter checklist */
   .pcCards { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px; }
-  .pcTile { background:var(--ink2); color:var(--paper); border:1px solid var(--line); padding:34px 12px 26px; display:flex; flex-direction:column; align-items:center; gap:6px; cursor:pointer; }
+  .pcTile { width:100%; height:110px; font-size:1.5rem; color:var(--blue); display:flex; align-items:center; justify-content:center; cursor:pointer; background:transparent; }
   .pcTile:hover { filter:brightness(1.03); }
   .pcTile .pt { font-family:"JetBrains Mono", monospace; font-weight:800; font-size:1.5rem; letter-spacing:.08em; color:var(--blue); }
   .pcTile .pd { color:var(--dim); font-size:.85rem; }
@@ -209,13 +212,15 @@ const PAGE = `<!doctype html>
   .pcLetters button.on { background:var(--blue); color:#fff; box-shadow:none; }
 
   /* gofunc-style display faces: JetBrains Mono heavy everywhere Anton was,
-     Inter body. Declared last so it wins over the per-rule font stacks. */
+     Inter body. Declared last so it wins over the per-rule font stacks.
+     (.libsec h3 keeps its base stack on main, so it stays out of the family
+     list here too — only its weight follows main's 700.) */
   h1.brand, #timer, .pl, .grow .gp, .kp, #pcWrap .stamp, #pcPair, .extile .exp, .tile .tp, #lbPair {
     font-family:"JetBrains Mono", monospace;
   }
   h1.brand, #timer, .pl, .grow .gp, .kp, #pcWrap .stamp, #pcPair, #lbPair { font-weight:800; }
   .tile .tp, .extile .exp, .libsec h3 { font-weight:700; }
-  body { font-feature-settings:"cv11", "ss01"; }
+  wired-button, wired-input { font:inherit; font-weight:600; letter-spacing:.01em; }
 
   [hidden] { display:none !important; }
 </style>
@@ -234,11 +239,11 @@ const PAGE = `<!doctype html>
 
   <section id="setup">
     <div class="row">
-      <button id="gen">Generate</button>
-      <button id="pairsBtn" class="ghost">Pairs drill</button>
-      <button id="examBtn" class="ghost">Nail it all</button>
-      <button id="libBtn" class="ghost">Library</button>
-      <button id="feedBtn" class="ghost">Feed</button>
+      <wired-button id="gen" style="color:#0055ff">Generate</wired-button>
+      <wired-button id="pairsBtn">Pairs drill</wired-button>
+      <wired-button id="examBtn">Nail it all</wired-button>
+      <wired-button id="libBtn">Library</wired-button>
+      <wired-button id="feedBtn">Feed</wired-button>
       <span class="hint" id="dbCount"></span>
     </div>
     <div class="hint" style="margin-top:8px">Generate: random 2 to 8 pairs, doubles only at the end. Pairs drill: tinder-style flashcards &mdash; swipe right = got it, swipe left = missed; missed ones come back sooner; the flip shows the pair's UFR comm. Nail it all: full exam over every pair, then see exactly what you missed. Library: every image on one wall. Feed: tiktok-style random scroll, one card per swipe. Links: <span class="mono">/pairs</span>, <span class="mono">/library</span>, <span class="mono">/feed</span>.</div>
@@ -247,15 +252,15 @@ const PAGE = `<!doctype html>
   <section id="pairs" hidden>
     <div id="pcChoose" hidden>
       <div id="pcCards" class="pcCards">
-        <button id="pcAll" class="pcTile"><span class="pt">ALL</span></button>
-        <button id="pcSubBtn" class="pcTile"><span class="pt">SUBSETS</span></button>
+        <wired-card id="pcAll" class="pcTile" role="button" tabindex="0" aria-label="ALL — every drillable pair"><span class="pt">ALL</span></wired-card>
+        <wired-card id="pcSubBtn" class="pcTile" role="button" tabindex="0" aria-label="SUBSETS — pick the letters"><span class="pt">SUBSETS</span></wired-card>
       </div>
       <div id="pcSubPanel" hidden>
         <div class="hint" style="margin-top:16px">drill every pair containing any of these letters:</div>
         <div id="pcSubList" class="pcLetters"></div>
         <div class="row" style="margin-top:14px">
-          <button id="pcSubStart">Start</button>
-          <button id="pcSubBack" class="ghost">Back</button>
+          <wired-button id="pcSubStart" style="color:#0055ff">Start</wired-button>
+          <wired-button id="pcSubBack">Back</wired-button>
           <span class="hint" id="pcSubCount" style="align-self:center"></span>
         </div>
       </div>
@@ -277,12 +282,12 @@ const PAGE = `<!doctype html>
         </div>
       </div>
       <div class="row">
-        <button id="pcAgain" class="ghost" hidden>Missed it</button>
-        <button id="pcGood" hidden>Got it</button>
+        <wired-button id="pcAgain" hidden>Missed it</wired-button>
+        <wired-button id="pcGood" style="color:#0055ff" hidden>Got it</wired-button>
       </div>
       <div class="hint" id="pcStats" style="margin-top:10px"></div>
     </div>
-    <div class="row" style="margin-top:14px"><button id="pcBack" class="ghost small">Back</button></div>
+    <div class="row" style="margin-top:14px"><wired-button id="pcBack">Back</wired-button></div>
   </section>
 
   <section id="examRes" hidden>
@@ -292,15 +297,15 @@ const PAGE = `<!doctype html>
       <div id="exMissed" class="exgrid"></div>
     </div>
     <div class="row" style="margin-top:16px">
-      <button id="exRedo" hidden>Drill the missed ones</button>
-      <button id="exBack" class="ghost">Back</button>
+      <wired-button id="exRedo" hidden>Drill the missed ones</wired-button>
+      <wired-button id="exBack">Back</wired-button>
     </div>
   </section>
 
 
   <section id="lib" hidden>
     <div class="row">
-      <button id="libBack" class="ghost small">Back</button>
+      <wired-button id="libBack">Back</wired-button>
       <span class="hint" id="libStat"></span>
     </div>
     <div id="libBody"></div>
@@ -308,7 +313,7 @@ const PAGE = `<!doctype html>
 
   <section id="scroll" hidden>
     <div id="sfTop">
-      <button id="sfBack" class="ghost small">Back</button>
+      <wired-button id="sfBack">Back</wired-button>
       <span class="hint">random review &mdash; swipe &uarr; &middot; tap the button to boost a pair</span>
     </div>
     <div id="sfFeed"></div>
@@ -317,16 +322,16 @@ const PAGE = `<!doctype html>
   <section id="memo" hidden>
     <div class="hint">Memorize the letters &mdash; timer is running&hellip;</div>
     <div id="cards"></div>
-    <div class="row"><button id="done">Done memorizing</button><button id="justKey" class="ghost">Just show key</button></div>
+    <div class="row"><wired-button id="done" style="color:#0055ff">Done memorizing</wired-button><wired-button id="justKey">Just show key</wired-button></div>
   </section>
 
   <section id="recall" hidden>
     <div class="stat2">Memo time: <b id="memoTime" class="mono"></b></div>
     <div class="row">
-      <input id="recallIn" style="flex:1; min-width:200px" placeholder="type recalled pairs, e.g. BF SU EH IB" autocapitalize="characters" autocomplete="off">
-      <button id="check">Check</button>
-      <button id="reveal" class="ghost">Answer key</button>
-      <button id="againR" class="ghost">New set</button>
+      <wired-input id="recallIn" style="flex:1; min-width:200px" placeholder="type recalled pairs, e.g. BF SU EH IB"></wired-input>
+      <wired-button id="check" style="color:#0055ff">Check</wired-button>
+      <wired-button id="reveal">Answer key</wired-button>
+      <wired-button id="againR">New set</wired-button>
     </div>
     <div id="gradeOut"></div>
   </section>
@@ -336,7 +341,7 @@ const PAGE = `<!doctype html>
     <p id="storyOut"></p>
     <ol id="keyList"></ol>
     <div class="row" style="margin-top:12px">
-      <button id="again">New set</button>
+      <wired-button id="again">New set</wired-button>
     </div>
   </section>
 
@@ -780,7 +785,7 @@ window.__COMMS__ = __COMMS_JSON__;
     return '<div class="sfCard" data-p="' + k + '">' + imgHtml(k, "sfimg")
       + '<div class="pl">' + k + '</div><div class="sfw">' + esc(m[k]) + '</div>'
       + (FRAG[k] ? '<div class="sff">' + esc(FRAG[k]) + '</div>' : '')
-      + '<button class="sfMore' + (b ? " on" : "") + '" aria-label="show ' + k + ' more often">' + (b ? "showing \u00d7" + b + " more" : "show more of this") + '</button></div>';
+      + '<wired-button class="sfMore' + (b ? " on" : "") + '" aria-label="show ' + k + ' more often">' + (b ? "showing \u00d7" + b + " more" : "show more of this") + '</wired-button></div>';
   }
   var sfLast = null;
   function sfBatch(prevLast) {
@@ -828,6 +833,11 @@ window.__COMMS__ = __COMMS_JSON__;
   // wides kept verbatim); doubles (XX) are parity placeholders; same-corner
   // pairs never memo; C/J/M are the buffer stickers.
   var CMD = window.__COMMS__ || { order: [], names: {}, cornerOf: {}, algs: {} };
+  // wired elements draw their sketch at whatever size the host is when the
+  // async webfont swaps in — nudge a resize once fonts settle so they redraw
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { window.dispatchEvent(new Event("resize")); });
+  }
 
   // ---- URL paths: generate = base path, pairs drill = /pairs, library = /library.
   // Every main view owns a shareable URL; back/forward and reloads stay in sync.
@@ -912,6 +922,7 @@ window.__COMMS__ = __COMMS_JSON__;
     $("pcSubList").innerHTML = h;
   }
   $("pcAll").onclick = function () { pcScope = "all"; pcLetters = null; pcSessionStart(); };
+  $("pcAll").addEventListener("keydown", function (e) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); this.click(); } });
   $("pcSubBtn").onclick = function () {
     $("pcCards").hidden = true;
     $("pcSubPanel").hidden = false;
@@ -920,6 +931,7 @@ window.__COMMS__ = __COMMS_JSON__;
     buildSubList(saved);
     pcSubCount();
   };
+  $("pcSubBtn").addEventListener("keydown", function (e) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); this.click(); } });
   $("pcSubList").addEventListener("click", function (e) {
     var b = e.target.closest ? e.target.closest("button[data-l]") : null;
     if (!b) return;
@@ -998,6 +1010,28 @@ window.__COMMS__ = __COMMS_JSON__;
   renderHist();
   // Deep link: /memo-trainer/pairs or /memo-trainer/library opens that view.
   enterView(viewFromPath(location.pathname) || "setup");
+  // wired-button/wired-input style their inner <button>/<input> with uppercase,
+  // own letter-spacing and weight 400 — pin them to the app's type (main's
+  // button rule: font inherit, weight 600, letter-spacing .01em). The
+  // elements upgrade asynchronously (esm.sh module), so pin after definition.
+  function pinWired(el) {
+    var sr = el.shadowRoot;
+    if (!sr || sr.querySelector("style.mtFont")) return;
+    var st = document.createElement("style");
+    st.className = "mtFont";
+    st.textContent = ":host button,:host input,:host textarea{font:inherit;font-weight:600;letter-spacing:.01em;text-transform:none;}";
+    sr.appendChild(st);
+  }
+  function pinAllWired() {
+    var els = document.querySelectorAll("wired-button, wired-input");
+    for (var i = 0; i < els.length; i++) pinWired(els[i]);
+  }
+  if (window.customElements) {
+    Promise.all([
+      customElements.whenDefined("wired-button"),
+      customElements.whenDefined("wired-input"),
+    ]).then(pinAllWired);
+  }
 })();
 </script>
 </body>

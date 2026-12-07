@@ -1,0 +1,17 @@
+name = "memo-trainer"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+workers_dev = false
+
+routes = [
+	# Dormant: only fires if the apex DNS record is ever orange-clouded.
+	# NOTE: misc.saltmarshaudio.com is owned by the misc-router worker
+	# (A:\dev\misc-router), which dispatches /memo-trainer* here via a service
+	# binding. Do NOT re-add the custom_domain route here — it would steal the
+	# hostname back from the router and break /nashville.
+	{ pattern = "saltmarshaudio.com/memo-trainer*", zone_name = "saltmarshaudio.com" },
+]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"

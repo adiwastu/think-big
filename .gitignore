@@ -1,0 +1,6 @@
+.wrangler/
+node_modules/
+.dev.vars
+tools/pairs-dump.txt
+tools/img/queries.json
+tools/img/sheet-*.png

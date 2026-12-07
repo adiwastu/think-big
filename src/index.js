@@ -1,0 +1,1031 @@
+import { DEFAULT_PAIRS } from "./pairs.js";
+import { TWIST_PAIRS, TWIST_ORDER, TWIST_PREFIXES } from "./twists.js";
+import { COMM_ORDER, COMM_NAMES, COMM_CORNER, COMM_ALGS } from "./comms.js";
+import { FRAGMENTS, PASSIVE, ACTIVE, ADV, FIN } from "./fragments.js";
+
+// Corner pieces (user's scheme): two targets on the same piece never form a
+// consecutive letter pair, so those combos are excluded from generation.
+// C/J/M is the buffer piece — those letters never appear in memo at all.
+const PIECE_GROUPS = [
+	["A", "R", "E"],
+	["B", "Y", "N"],
+	["C", "J", "M"],
+	["D", "I", "F"],
+	["K", "V", "P"],
+	["L", "U", "G"],
+	["H", "S", "Z"],
+	["T", "O", "W"],
+];
+
+const PAGE = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Think BIG!</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#fafbf9">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400..900;1,400..900&family=JetBrains+Mono:wght@400..800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* gofunc.xyz-inspired: neutral grayscale + electric blue accent */
+    --ink:#fafbf9; --ink2:#ffffff; --line:#e5e5e5; --paper:#171717; --dim:#737373;
+    --green:#0c7d55; --red:#d3364d; --blue:#0055ff;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin:0; background:var(--ink); color:var(--paper); font-family:"Inter", system-ui, sans-serif; font-feature-settings:"cv11", "ss01"; font-size:18px; line-height:1.45; overflow-x:hidden; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 20px 20px 72px; position:relative; }
+  /* torn-ticket edge: a fine serpentine line running down both sides of the
+     content column (the gofunc.xyz look) */
+  .wrap::before, .wrap::after {
+    content:""; position:absolute; top:-28px; bottom:-60px; width:7px;
+    pointer-events:none; opacity:.85;
+    background:repeat-y url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='14' viewBox='0 0 7 14'%3E%3Cpath d='M3.5 0Q1 3.5 3.5 7T3.5 14' fill='none' stroke='%23d4d4d4' stroke-width='1.2'/%3E%3C/svg%3E");
+  }
+  .wrap::before { left:-13px; }
+  .wrap::after { right:-13px; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0 18px; border-bottom:1px solid var(--line); }
+  body.home header { justify-content:center; }
+  body.home h1.brand { font-size:2.4rem; }
+  h1.brand { font-family:Anton, sans-serif; font-weight:400; font-size:1.9rem; letter-spacing:.04em; margin:0; line-height:1; rotate:-2deg; }
+  h1.brand a { display:flex; align-items:center; gap:9px; color:inherit; text-decoration:none; }
+  h1 .big { background:var(--blue); color:#fff; padding:5px 12px 6px; border-radius:0; rotate:2deg; }
+  h1 .bang { border:2px solid var(--blue); color:var(--blue); padding:5px 11px 6px; border-radius:0; rotate:-4deg; }
+  #timer { font-family:Anton, sans-serif; font-weight:400; font-size:2.6rem; line-height:1; letter-spacing:.04em; font-variant-numeric:tabular-nums; min-width:4.6ch; text-align:right; }
+  #timer.live { color:var(--blue); }
+
+  section { margin:24px 0; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  button { font:inherit; font-weight:600; letter-spacing:.01em; background:var(--blue); color:#fff; border:0; padding:12px 22px; border-radius:0; cursor:pointer; }
+  button:hover { filter:brightness(1.07); }
+  button:active { transform:translateY(1px); }
+  button.ghost { background:transparent; color:var(--paper); box-shadow:inset 0 0 0 1.5px var(--line); }
+  button.small { padding:8px 14px; font-size:.9rem; }
+  select, input { font:inherit; background:var(--ink2); border:1px solid var(--line); color:var(--paper); border-radius:0; padding:10px 12px; }
+  input:focus, select:focus { border-color:var(--blue); outline:none; }
+  .hint { color:var(--dim); font-size:.95rem; }
+  .mono { font-variant-numeric:tabular-nums; }
+  .stat2 { color:var(--dim); font-size:1rem; margin:4px 0 12px; }
+  .stat2 b { color:var(--paper); }
+
+  /* memo phase: the sticker sheet */
+  #cards { display:flex; flex-wrap:wrap; gap:12px; margin:18px 0 20px; }
+  .card { background:var(--ink2); color:var(--paper); border:1px solid var(--line); border-radius:0; padding:20px 8px 16px; min-width:104px; flex:1 1 auto; text-align:center; box-shadow:0 2px 0 rgba(23,29,58,.08); animation:peel .22s both; }
+  .card:nth-child(odd) { rotate:-1.2deg; }
+  .card:nth-child(even) { rotate:1.1deg; }
+  .card:nth-child(2) { animation-delay:.05s; } .card:nth-child(3) { animation-delay:.1s; }
+  .card:nth-child(4) { animation-delay:.15s; } .card:nth-child(5) { animation-delay:.2s; }
+  .card:nth-child(6) { animation-delay:.25s; } .card:nth-child(7) { animation-delay:.3s; }
+  .card:nth-child(8) { animation-delay:.35s; }
+  @keyframes peel { from { opacity:0; transform:translateY(-12px); } to { opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: reduce) { .card { animation:none; } .card:active { rotate:0deg; } }
+  .pl { font-family:Anton, sans-serif; font-size:2.7rem; line-height:1; letter-spacing:.12em; text-indent:.12em; color:var(--blue); }
+
+  /* recall: the timing tape */
+  .glist { border-top:1px solid var(--line); margin-top:10px; }
+  .grow { display:flex; gap:10px; align-items:baseline; padding:11px 4px; border-bottom:1px solid var(--line); }
+  .grow .gp { font-family:Anton, sans-serif; font-weight:400; font-size:1.35rem; letter-spacing:.08em; }
+  .grow .gi { color:var(--dim); font-variant-numeric:tabular-nums; min-width:1.6ch; }
+  .grow .gi2 { color:var(--dim); }
+  .grow .arr { color:var(--dim); }
+  .grow .mark { margin-left:auto; font-weight:700; }
+  .grow.ok .mark { color:var(--green); }
+  .grow.bad .gp { color:var(--red); }
+  .grow.bad .mark { color:var(--red); }
+
+  /* answer key: transcript */
+  #storyOut { border-left:4px solid var(--blue); padding:2px 0 2px 14px; font-size:1.16rem; line-height:1.55; margin:0 0 16px; }
+  #storyOut b { color:var(--blue); }
+  #keyList { list-style:none; margin:0; padding:0; counter-reset:k; }
+  #keyList li { display:flex; align-items:baseline; gap:12px; padding:9px 4px; border-bottom:1px solid var(--line); counter-increment:k; }
+  #keyList li::before { content:counter(k); color:var(--dim); font-variant-numeric:tabular-nums; min-width:1.4ch; }
+  .kp { font-family:Anton, sans-serif; font-weight:400; font-size:1.3rem; letter-spacing:.1em; min-width:3.2ch; }
+  .ki { color:var(--dim); font-weight:500; }
+
+  #hist h2 { font-size:1.02rem; margin:0 0 4px; font-weight:600; }
+  #histList { list-style:none; margin:0; padding:0; color:var(--dim); font-size:.98rem; }
+  #histList li { padding:7px 4px; border-bottom:1px dashed var(--line); display:flex; justify-content:space-between; gap:10px; }
+
+  /* pairs flashcards — tinder-style swipe + 3D flip on reveal.
+     #pcWrap carries the drag/tilt transform, stamps and chevrons (it never
+     rotates); #pcCard is the flipper rotating around Y between two faces. */
+  #pcWrap { position:relative; margin:clamp(12px,7vh,56px) 0 16px; height:clamp(360px,58vh,540px); touch-action:none; user-select:none; -webkit-user-select:none; will-change:transform; cursor:pointer; perspective:1200px; text-align:center; }
+  #pcCard { position:absolute; inset:0; transform-style:preserve-3d; -webkit-transform-style:preserve-3d; transition:transform .32s cubic-bezier(.4,.1,.2,1); }
+  #pcCard.flipped { transform:rotateY(180deg); }
+  #pcCard.noanim { transition:none !important; }
+  .pcFace { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; background:var(--ink2); border:1px solid var(--line); border-radius:0; box-shadow:0 2px 0 rgba(23,29,58,.08); padding:44px 20px 36px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .pcFace.pcBack { transform:rotateY(180deg); }
+  .pcFront .pcq { margin-top:16px; }
+  #pcCard img { -webkit-user-drag:none; }
+  #pcWrap.anim { transition:transform .17s ease-out, opacity .17s ease-out; }
+  #pcWrap.pop { animation:pcpop .16s ease-out; }
+  @keyframes pcpop { from { transform:translateY(10px) scale(.97); opacity:0; } }
+  #pcWrap .stamp { position:absolute; top:16px; font-family:Anton, sans-serif; font-size:1.5rem; letter-spacing:.1em; padding:4px 12px; border:3px solid currentColor; border-radius:0; opacity:0; pointer-events:none; background:rgba(255,255,255,.75); z-index:2; }
+  #pcWrap .stamp.yes { right:14px; transform:rotate(8deg); color:var(--green); }
+  #pcWrap .stamp.no { left:14px; transform:rotate(-8deg); color:var(--red); }
+  #pcWrap .sw { position:absolute; top:50%; transform:translateY(-50%); color:var(--dim); opacity:.5; font-size:1.4rem; line-height:1; pointer-events:none; z-index:2; }
+  #pcWrap .sw.l { left:9px; }
+  #pcWrap .sw.r { right:9px; }
+  #pcPair { font-family:Anton, sans-serif; font-size:clamp(5.5rem,13vw,7rem); line-height:1; letter-spacing:.12em; text-indent:.12em; color:var(--blue); }
+  /* fixed-height content box: the answer face keeps its size whatever loads */
+  #pcImg { font-size:1.35rem; font-weight:600; height:300px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  /* UFR comm for the pair (Hotland sheet) — shown under the word on the flip */
+  #pcComm { margin-top:10px; font-family:"JetBrains Mono", monospace; font-size:1.1rem; font-weight:700; color:var(--blue); overflow-wrap:anywhere; }
+  .pcq { color:var(--dim); font-weight:400; font-size:.95rem; }
+  .pcfrag { color:var(--dim); font-size:.95rem; font-weight:400; margin-top:4px; }
+  img.pimg, img.kimg, img.gimg { display:block; border-radius:0; border:1px solid var(--line); object-fit:cover; background:var(--ink2); }
+  img.pcimg { width:clamp(150px,42vw,200px); height:clamp(150px,42vw,200px); margin:0 auto 12px; }
+  img.kimg { width:52px; height:52px; flex:none; }
+  img.gimg { width:38px; height:38px; flex:none; align-self:center; }
+
+  /* library: the review wall — breaks out of the wrap for collage density */
+  /* exam result: missed pairs wall */
+  .exgrid { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+  .extile { position:relative; width:64px; height:64px; border:1px solid var(--line); border-radius:0; overflow:hidden; cursor:pointer; background:var(--ink2); transition:transform .08s ease; }
+  .extile:hover { filter:brightness(1.05); }
+  .extile:active { transform:scale(.94); }
+  .extile img { width:100%; height:100%; object-fit:cover; display:block; }
+  .extile .exp { position:absolute; left:0; bottom:0; font-family:Anton, sans-serif; font-size:.62rem; line-height:1; letter-spacing:.06em; color:#fff; background:rgba(23,23,23,.82); padding:2px 4px; border-radius:0; }
+
+  section#lib { margin-left:calc(50% - 50vw); margin-right:calc(50% - 50vw); padding-left:max(16px, calc(50vw - 376px)); padding-right:max(16px, calc(50vw - 376px)); }
+  .libsec { margin:14px 0 24px; }
+  .libsec h3 { font-family:Anton, sans-serif; font-weight:400; font-size:1.4rem; letter-spacing:.08em; color:var(--blue); margin:0; padding:8px 0 4px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--ink); }
+  .libsec h3 span { color:var(--dim); font-size:.85rem; font-weight:600; letter-spacing:0; margin-left:8px; }
+  .libgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(82px, 1fr)); gap:7px; margin-top:10px; }
+  .tile { position:relative; aspect-ratio:1; border-radius:0; overflow:hidden; border:1px solid var(--line); background:var(--ink2); cursor:pointer; transition:transform .08s ease; }
+  .tile:hover { filter:brightness(1.05); }
+  .tile:active { transform:scale(.94); }
+  .tile img { width:100%; height:100%; object-fit:cover; display:block; }
+  .tile .tp { position:absolute; left:0; bottom:0; font-family:Anton, sans-serif; font-size:.7rem; line-height:1; letter-spacing:.08em; color:#fff; background:rgba(23,23,23,.82); padding:3px 5px 2px; border-radius:0; }
+  .tile .ph { display:none; position:absolute; inset:0; padding:8px 6px; font-size:.66rem; line-height:1.3; color:var(--dim); align-items:center; justify-content:center; text-align:center; overflow:hidden; }
+  .tile.noimg img { display:none; }
+  .tile.noimg .ph { display:flex; }
+  .tile.noimg { cursor:default; background:#eef2f9; }
+  .tile.noimg .tp { background:var(--line); color:var(--paper); }
+
+  /* tiktok feed: full-screen random review, snap-scrolled one card at a time */
+  section#scroll { position:fixed; inset:0; margin:0; z-index:40; background:var(--ink); }
+  #sfTop { position:absolute; top:0; left:0; right:0; z-index:5; display:flex; gap:10px; align-items:center; padding:12px 14px; }
+  #sfFeed { height:100%; overflow-y:scroll; scroll-snap-type:y mandatory; overscroll-behavior:contain; touch-action:pan-y; }
+  .sfCard { height:100%; scroll-snap-align:start; scroll-snap-stop:always; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:56px 20px 24px; text-align:center; }
+  img.sfimg { display:block; width:min(70vw,320px); height:min(70vw,320px); border-radius:0; border:1px solid var(--line); object-fit:cover; background:var(--ink2); }
+  .sfCard .pl { font-size:3.2rem; }
+  .sfCard .sfw { font-size:1.5rem; font-weight:600; }
+  .sfCard .sff { color:var(--dim); font-size:.98rem; max-width:320px; }
+  button.sfMore { margin-top:10px; background:transparent; color:var(--dim); box-shadow:inset 0 0 0 1.5px var(--line); padding:9px 16px; border-radius:0; font-size:.85rem; font-weight:600; }
+  button.sfMore.on { color:#b8770f; box-shadow:inset 0 0 0 1.5px #b8770f; }
+  #lb { position:fixed; inset:0; z-index:60; background:rgba(23,23,23,.55); display:flex; align-items:center; justify-content:center; padding:20px; cursor:zoom-out; }
+  #lbBox { background:var(--ink2); border-radius:0; box-shadow:0 12px 48px rgba(0,0,0,.4); padding:18px 18px 14px; text-align:center; max-width:300px; width:100%; cursor:default; }
+  #lbImg { width:210px; height:210px; margin:0 auto 12px; }
+  #lbPair { font-family:Anton, sans-serif; font-size:2.4rem; line-height:1; letter-spacing:.12em; color:var(--blue); }
+  #lbWord { font-weight:600; font-size:1.15rem; margin-top:4px; }
+  #lbFrag { color:var(--dim); font-size:.95rem; margin-top:4px; }
+
+
+  /* drill entry: ALL / SUBSETS chooser + letter checklist */
+  .pcCards { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px; }
+  .pcTile { background:var(--ink2); color:var(--paper); border:1px solid var(--line); padding:34px 12px 26px; display:flex; flex-direction:column; align-items:center; gap:6px; cursor:pointer; }
+  .pcTile:hover { filter:brightness(1.03); }
+  .pcTile .pt { font-family:"JetBrains Mono", monospace; font-weight:800; font-size:1.5rem; letter-spacing:.08em; color:var(--blue); }
+  .pcTile .pd { color:var(--dim); font-size:.85rem; }
+  .pcLetters { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .pcLetters button { font-family:"JetBrains Mono", monospace; font-weight:700; font-size:1rem; min-width:44px; padding:9px 0; background:var(--ink2); color:var(--paper); box-shadow:inset 0 0 0 1.5px var(--line); }
+  .pcLetters button.on { background:var(--blue); color:#fff; box-shadow:none; }
+
+  /* gofunc-style display faces: JetBrains Mono heavy everywhere Anton was,
+     Inter body. Declared last so it wins over the per-rule font stacks. */
+  h1.brand, #timer, .pl, .grow .gp, .kp, #pcWrap .stamp, #pcPair, .extile .exp, .tile .tp, #lbPair {
+    font-family:"JetBrains Mono", monospace;
+  }
+  h1.brand, #timer, .pl, .grow .gp, .kp, #pcWrap .stamp, #pcPair, #lbPair { font-weight:800; }
+  .tile .tp, .extile .exp, .libsec h3 { font-weight:700; }
+  body { font-feature-settings:"cv11", "ss01"; }
+
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 class="brand"><a id="brandHome"><span>Think</span><span class="big">BIG</span><span class="bang">!</span></a></h1>
+    <div id="timer" class="mono">0:00.0</div>
+  </header>
+
+  <section id="setup">
+    <div class="row">
+      <button id="gen">Generate</button>
+      <button id="pairsBtn" class="ghost">Pairs drill</button>
+      <button id="examBtn" class="ghost">Nail it all</button>
+      <button id="libBtn" class="ghost">Library</button>
+      <button id="feedBtn" class="ghost">Feed</button>
+      <span class="hint" id="dbCount"></span>
+    </div>
+    <div class="hint" style="margin-top:8px">Generate: random 2 to 8 pairs, doubles only at the end. Pairs drill: tinder-style flashcards &mdash; swipe right = got it, swipe left = missed; missed ones come back sooner; the flip shows the pair's UFR comm. Nail it all: full exam over every pair, then see exactly what you missed. Library: every image on one wall. Feed: tiktok-style random scroll, one card per swipe. Links: <span class="mono">/pairs</span>, <span class="mono">/library</span>, <span class="mono">/feed</span>.</div>
+  </section>
+
+  <section id="pairs" hidden>
+    <div id="pcChoose" hidden>
+      <div id="pcCards" class="pcCards">
+        <button id="pcAll" class="pcTile"><span class="pt">ALL</span></button>
+        <button id="pcSubBtn" class="pcTile"><span class="pt">SUBSETS</span></button>
+      </div>
+      <div id="pcSubPanel" hidden>
+        <div class="hint" style="margin-top:16px">drill only pairs built from these letters &mdash; a single letter drills every pair containing it:</div>
+        <div id="pcSubList" class="pcLetters"></div>
+        <div class="row" style="margin-top:14px">
+          <button id="pcSubStart">Start</button>
+          <button id="pcSubBack" class="ghost">Back</button>
+          <span class="hint" id="pcSubCount" style="align-self:center"></span>
+        </div>
+      </div>
+    </div>
+    <div id="pcPlay" hidden>
+      <div id="pcWrap">
+        <div class="sw l">&#8249;</div>
+        <div class="sw r">&#8250;</div>
+        <div class="stamp yes">GOT IT</div>
+        <div class="stamp no">MISSED</div>
+        <div id="pcCard">
+          <div class="pcFace pcFront">
+            <div id="pcPair"></div>
+            <div class="pcq">recall it &mdash; tap flips, then swipe: &rarr; got it, &larr; missed</div>
+          </div>
+          <div class="pcFace pcBack">
+            <div id="pcImg"></div>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <button id="pcAgain" class="ghost" hidden>Missed it</button>
+        <button id="pcGood" hidden>Got it</button>
+      </div>
+      <div class="hint" id="pcStats" style="margin-top:10px"></div>
+    </div>
+    <div class="row" style="margin-top:14px"><button id="pcBack" class="ghost small">Back</button></div>
+  </section>
+
+  <section id="examRes" hidden>
+    <div class="stat2">Exam result: <b id="exScore" class="mono"></b></div>
+    <div id="exMissedWrap" hidden>
+      <div class="hint">Missed ones &mdash; tap a tile to zoom:</div>
+      <div id="exMissed" class="exgrid"></div>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button id="exRedo" hidden>Drill the missed ones</button>
+      <button id="exBack" class="ghost">Back</button>
+    </div>
+  </section>
+
+
+  <section id="lib" hidden>
+    <div class="row">
+      <button id="libBack" class="ghost small">Back</button>
+      <span class="hint" id="libStat"></span>
+    </div>
+    <div id="libBody"></div>
+  </section>
+
+  <section id="scroll" hidden>
+    <div id="sfTop">
+      <button id="sfBack" class="ghost small">Back</button>
+      <span class="hint">random review &mdash; swipe &uarr; &middot; tap the button to boost a pair</span>
+    </div>
+    <div id="sfFeed"></div>
+  </section>
+
+  <section id="memo" hidden>
+    <div class="hint">Memorize the letters &mdash; timer is running&hellip;</div>
+    <div id="cards"></div>
+    <div class="row"><button id="done">Done memorizing</button><button id="justKey" class="ghost">Just show key</button></div>
+  </section>
+
+  <section id="recall" hidden>
+    <div class="stat2">Memo time: <b id="memoTime" class="mono"></b></div>
+    <div class="row">
+      <input id="recallIn" style="flex:1; min-width:200px" placeholder="type recalled pairs, e.g. BF SU EH IB" autocapitalize="characters" autocomplete="off">
+      <button id="check">Check</button>
+      <button id="reveal" class="ghost">Answer key</button>
+      <button id="againR" class="ghost">New set</button>
+    </div>
+    <div id="gradeOut"></div>
+  </section>
+
+  <section id="key" hidden>
+    <div class="stat2">Memo time: <b id="keyTime" class="mono"></b> &middot; <span id="keyScore"></span></div>
+    <p id="storyOut"></p>
+    <ol id="keyList"></ol>
+    <div class="row" style="margin-top:12px">
+      <button id="again">New set</button>
+    </div>
+  </section>
+
+  <section id="hist">
+    <h2 style="font-size:.95rem; margin:0 0 6px">Recent sessions</h2>
+    <ul id="histList"></ul>
+  </section>
+
+</div>
+
+<div id="lb" hidden>
+  <div id="lbBox">
+    <img id="lbImg" class="pimg" alt="">
+    <div id="lbPair"></div>
+    <div id="lbWord"></div>
+    <div id="lbFrag"></div>
+    <div class="hint" style="margin-top:10px">tap anywhere to close</div>
+  </div>
+</div>
+
+<script>
+window.__PAIRS__ = __PAIRS_JSON__;
+window.__PIECES__ = __PIECES_JSON__;
+window.__STORY__ = __STORY_JSON__;
+window.__BASE__ = __BASE_JSON__;
+window.__TWISTS__ = __TWISTS_JSON__;
+window.__COMMS__ = __COMMS_JSON__;
+(function () {
+  var D = window.__PAIRS__;
+  var TWD = window.__TWISTS__ || { words: {}, order: [], prefixes: [] };
+  var TW = TWD.words;
+  var PZ = window.__PIECES__;
+  var ST = window.__STORY__;
+  var FRAG = ST.frags;
+  var BASE = window.__BASE__;
+  var LS_H = "mt.hist.v1";
+  var hist = [];
+  try { hist = JSON.parse(localStorage.getItem(LS_H) || "[]") || []; } catch (e) { hist = []; }
+  // Pair list is baked in at deploy time (source of truth = src/pairs.js).
+  // Clear stale per-device overrides left by the old editor.
+  try { localStorage.removeItem("mt.pairs.v1"); } catch (e) {}
+
+  function pairs() { return D; }
+  function saveHist() { localStorage.setItem(LS_H, JSON.stringify(hist)); }
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function fmt(ms) { var s = ms / 1000, m = Math.floor(s / 60), r = s - m * 60; return m + ":" + (r < 10 ? "0" : "") + r.toFixed(1); }
+
+  // ---- sections
+  var views = ["setup", "memo", "recall", "key", "pairs", "lib", "examRes", "scroll"];
+  function show(id) {
+    for (var i = 0; i < views.length; i++) $(views[i]).hidden = (views[i] !== id);
+    // Header modes: home style (centered title, no timer) on setup + library;
+    // title left with the timer only in the pairs drill and the memo flow.
+    var timed = id === "pairs" || id === "memo" || id === "recall" || id === "key";
+    $("timer").hidden = !timed;
+    document.body.classList.toggle("home", !timed);
+  }
+
+  // ---- timer
+  var t0 = 0, memoMs = 0, raf = null;
+  function tick() { $("timer").textContent = fmt(performance.now() - t0); raf = requestAnimationFrame(tick); }
+  function startTimer() { t0 = performance.now(); if (raf) cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); $("timer").classList.add("live"); }
+  function stopTimer() { if (raf) cancelAnimationFrame(raf); raf = null; memoMs = performance.now() - t0; $("timer").textContent = fmt(memoMs); $("timer").classList.remove("live"); }
+
+  // ---- session
+  var seq = [], lastScore = null, graded = false, storyTxt = "";
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function imgHtml(p, cls, eager) { return '<img class="' + cls + '" src="' + BASE + '/img/' + p + '.webp" alt=""' + (eager ? "" : ' loading="lazy"') + ' decoding="async" onerror="this.remove()">'; }
+  function cap1(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function makeStory(parts) {
+    if (!parts.length) return "";
+    var kw = parts.map(function (p) { return "<b>" + esc(p) + "</b>"; });
+    if (kw.length < 2) return kw[0] + ".";
+    var drift = Math.random() < 0.5, all = ST.passive.concat(ST.active);
+    var s = "<b>" + esc(cap1(parts[0])) + "</b>" + " " + pick(all) + " " + kw[1];
+    for (var i = 2; i < parts.length; i++) {
+      var last = i === parts.length - 1;
+      var adv = last ? pick(ST.fin) : (Math.random() < 0.75 ? pick(ST.adv) : "");
+      if (drift) s += ", " + (adv ? adv + " they " : "they ") + pick(ST.active) + " " + kw[i];
+      else s += ", " + (adv ? adv + " " : "") + pick(all) + " " + kw[i];
+    }
+    return s + ".";
+  }
+
+  var grp = {};
+  for (var _gi = 0; _gi < PZ.length; _gi++) for (var _gj = 0; _gj < PZ[_gi].length; _gj++) grp[PZ[_gi][_gj]] = _gi;
+  function samePiece(a, b) { return a !== b && grp[a] !== undefined && grp[a] === grp[b]; }
+  function drillable() {
+    var keys = Object.keys(pairs());
+    return keys.filter(function (k) { return !samePiece(k.charAt(0), k.charAt(1)); });
+  }
+
+  function generate() {
+    var m = pairs(), keys = drillable();
+    if (!keys.length) { alert("No pairs defined."); return; }
+    var n = 2 + Math.floor(Math.random() * 7);
+    if (n > keys.length) n = keys.length;
+    var regs = [], dbls = [], k, i;
+    for (i = 0; i < keys.length; i++) { k = keys[i]; (k.charAt(0) === k.charAt(1) ? dbls : regs).push(k); }
+    var chosen;
+    if (dbls.length && Math.random() < 0.2) {
+      chosen = shuffle(regs.slice()).slice(0, Math.min(n - 1, regs.length));
+      chosen.push(dbls[Math.floor(Math.random() * dbls.length)]);
+    } else {
+      chosen = shuffle(regs.slice()).slice(0, Math.min(n, regs.length));
+    }
+    seq = chosen.map(function (k) { return { p: k, img: m[k] }; });
+    storyTxt = makeStory(seq.map(function (s) { return FRAG[s.p] || s.img; }));
+    graded = false; lastScore = null;
+    $("gradeOut").innerHTML = "";
+    var h = "";
+    for (var i = 0; i < seq.length; i++) h += '<div class="card"><div class="pl">' + seq[i].p + '</div></div>';
+    $("cards").innerHTML = h;
+    show("memo");
+    startTimer();
+  }
+
+  function doneMemo() {
+    stopTimer();
+    $("memoTime").textContent = fmt(memoMs);
+    $("recallIn").value = "";
+    $("gradeOut").innerHTML = "";
+    show("recall");
+    $("recallIn").focus();
+  }
+
+  // Skip recall entirely — keep the timer running until the key is opened.
+  function justKey() {
+    $("recallIn").value = "";
+    lastScore = null;
+    graded = false;
+    reveal();
+  }
+
+  function parseRecall(s) {
+    return s.toUpperCase().replace(/[^A-Z]/g, " ").trim().split(/\\s+/).filter(function (x) { return x.length > 0; });
+  }
+
+  function check() {
+    var toks = parseRecall($("recallIn").value);
+    graded = true;
+    var correct = 0, out = '<div class="glist">', i, got, ok;
+    for (i = 0; i < seq.length; i++) {
+      got = toks[i] || "";
+      ok = got === seq[i].p;
+      if (ok) correct++;
+      out += '<div class="grow ' + (ok ? "ok" : "bad") + '">' + imgHtml(seq[i].p, "gimg") + '<span class="gi">' + (i + 1) + '</span><span class="gp">' + (got ? esc(got) : "\u2014") + '</span><span class="arr">&rarr;</span><span class="gp">' + seq[i].p + '</span><span class="gi2">' + esc(seq[i].img) + '</span><span class="mark">' + (ok ? "&#10003;" : "&#10007;") + '</span></div>';
+    }
+    if (toks.length > seq.length) out += '<div class="grow bad"><span class="gi2">extra typed: ' + esc(toks.slice(seq.length).join(" ")) + '</span></div>';
+    out += '</div>';
+    lastScore = correct;
+    $("gradeOut").innerHTML = out;
+    return correct;
+  }
+
+  function pushHist() {
+    hist.unshift({ n: seq.length, ms: Math.round(memoMs), c: lastScore, ts: Date.now() });
+    if (hist.length > 30) hist.length = 30;
+    saveHist();
+    renderHist();
+  }
+
+  function reveal() {
+    if (!graded && $("recallIn").value.trim() !== "") check();
+    stopTimer();
+    var h = "", i;
+    for (i = 0; i < seq.length; i++) h += '<li>' + imgHtml(seq[i].p, "kimg") + '<span class="kp">' + seq[i].p + '</span><span class="ki">' + esc(seq[i].img) + '</span></li>';
+    $("keyList").innerHTML = h;
+    $("storyOut").innerHTML = storyTxt;
+    $("keyTime").textContent = fmt(memoMs);
+    $("keyScore").textContent = lastScore === null ? "" : ("recall: " + lastScore + "/" + seq.length);
+    show("key");
+    pushHist();
+  }
+
+  // ---- history
+  function ago(ts) {
+    var d = Date.now() - ts;
+    if (d < 60000) return Math.max(1, Math.round(d / 1000)) + "s ago";
+    if (d < 3600000) return Math.round(d / 60000) + "m ago";
+    if (d < 86400000) return Math.round(d / 3600000) + "h ago";
+    return Math.round(d / 86400000) + "d ago";
+  }
+  function renderHist() {
+    var h = "", i, r;
+    for (i = 0; i < Math.min(8, hist.length); i++) {
+      r = hist[i];
+      h += '<li><span>' + r.n + ' pairs</span><span class="mono">' + fmt(r.ms) + '</span><span>' + (r.c === null || r.c === undefined ? "" : r.c + "/" + r.n) + '</span><span>' + ago(r.ts) + '</span></li>';
+    }
+    $("histList").innerHTML = h || '<li><span>No sessions yet &mdash; generate a set to start the log</span></li>';
+  }
+
+  // ---- wiring
+  $("gen").onclick = generate;
+  $("done").onclick = doneMemo;
+  $("justKey").onclick = justKey;
+  $("check").onclick = function () { check(); };
+  $("reveal").onclick = reveal;
+  // New set straight from recall: grade any typed-but-unchecked answer first so
+  // the attempt still lands in the history log (same rule the Answer key uses).
+  $("againR").onclick = function () {
+    if (!graded && $("recallIn").value.trim() !== "") check();
+    if (graded && lastScore !== null) pushHist();
+    generate();
+  };
+  $("again").onclick = generate;
+  $("recallIn").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); check(); } });
+
+  // ---- theme: light only (dark mode removed by request)
+
+
+  // ---- pairs flashcards (anki-style)
+  var LS_PC = "mt.pcstats.v1", pcStats = {};
+  try { pcStats = JSON.parse(localStorage.getItem(LS_PC) || "{}") || {}; } catch (e) { pcStats = {}; }
+  var pcPair = null, pcRevealed = false, pcN = 0, pcOk = 0;
+  var pcExam = false, pcExList = [], pcExIdx = 0, pcExOk = 0, pcExMissed = [];
+  function savePc() {
+    localStorage.setItem(LS_PC, JSON.stringify(pcStats));
+    updateMastery();
+  }
+  function pcWeight(k) { var s = pcStats[k]; return 6 - Math.min(5, s ? s.box : 0); }
+  function pickWeighted(keys) {
+    var tot = 0, w = [], i, r;
+    for (i = 0; i < keys.length; i++) { w[i] = pcWeight(keys[i]); tot += w[i]; }
+    r = Math.random() * tot;
+    for (i = 0; i < keys.length; i++) { r -= w[i]; if (r <= 0) return keys[i]; }
+    return keys[keys.length - 1];
+  }
+  function pcPreload(k) { var im = new Image(); im.src = BASE + "/img/" + k + ".webp"; }
+  function pcNext() {
+    var m = pairs(), k, w = $("pcWrap"), f = $("pcCard");
+    pcRevealed = false; pcN++;
+    // reset any swipe fly-off, un-flip instantly (no backwards animation),
+    // then pop the fresh card in
+    w.classList.remove("anim");
+    w.style.transform = ""; w.style.opacity = "";
+    pcStamps(0);
+    f.classList.add("noanim");
+    f.classList.remove("flipped");
+    void f.offsetWidth;
+    f.classList.remove("noanim");
+    void w.offsetWidth;
+    w.classList.add("pop");
+    $("pcImg").innerHTML = "";
+    $("pcAgain").hidden = true; $("pcGood").hidden = true;
+    if (pcExam) {
+      if (pcExIdx >= pcExList.length) { finishExam(); return; }
+      k = pcExList[pcExIdx];
+      pcPair = k;
+      pcPreload(k); // answer image warms up while the card is still closed
+      $("pcPair").textContent = k;
+      $("pcStats").textContent = "exam " + (pcExIdx + 1) + "/" + pcExList.length + " \u00b7 " + pcExOk + " got \u00b7 swipe \u2192 = got it, \u2190 = missed";
+      return;
+    }
+    k = pickWeighted(drillPool());
+    pcPair = k;
+    pcPreload(k);
+    $("pcPair").textContent = k;
+    $("pcStats").textContent = (pcScope === "sub" && pcLetters ? "subset [" + pcLetters.join("") + "] \u00b7 " : "") + "card " + pcN + " \u00b7 " + pcOk + " got it this session \u00b7 swipe \u2192 = got it, \u2190 = missed \u00b7 space = reveal / got it";
+  }
+  // the pair's UFR comm from Hotland's sheet (same Speffz corner letters as
+  // the drill); doubles have no comm yet — parity placeholder until added
+  function pcCommHtml(k) {
+    var alg = CMD.algs && CMD.algs[k];
+    if (alg) return '<div id="pcComm">' + esc(alg) + "</div>";
+    if (k.charAt(0) === k.charAt(1)) return '<div id="pcComm">' + k.charAt(0) + " Parity Alg</div>";
+    return "";
+  }
+  function pcReveal() {
+    if (pcRevealed || !pcPair) return;
+    pcRevealed = true;
+    var m = pairs(), s = pcStats[pcPair], frag = FRAG[pcPair];
+    $("pcImg").innerHTML = imgHtml(pcPair, "pcimg", true) + '<div>' + esc(m[pcPair]) + '</div>' + (frag ? '<div class="pcfrag">' + esc(frag) + (s ? " \u00b7 seen " + s.n + ", " + s.c + " right" : "") + '</div>' : "") + pcCommHtml(pcPair);
+    $("pcCard").classList.add("flipped");
+    $("pcAgain").hidden = false; $("pcGood").hidden = false;
+    $("pcGood").focus();
+  }
+  function pcGrade(ok) {
+    if (!pcRevealed) return;
+    pcGradedAt = performance.now();
+    var s = pcStats[pcPair] || { box: 0, n: 0, c: 0 };
+    s.box = ok ? Math.min(5, s.box + 1) : 0;
+    s.n++; if (ok) pcOk++;
+    if (ok) s.c++;
+    pcStats[pcPair] = s; savePc();
+    if (pcExam) {
+      if (ok) pcExOk++; else pcExMissed.push(pcPair);
+      pcExIdx++;
+    }
+    pcNext();
+  }
+
+  // ---- "Nail it all": one full shuffled pass over every pair, then the misses.
+  function startExam(list) {
+    pcExam = true;
+    pcExList = shuffle(list.slice());
+    pcExIdx = 0; pcExOk = 0; pcExMissed = [];
+    pcN = 0; pcOk = 0;
+    $("pcChoose").hidden = true; $("pcPlay").hidden = false; // exams skip the chooser
+    show("pairs");
+    pcNext();
+  }
+  function finishExam() {
+    pcExam = false; pcPair = null;
+    var total = pcExOk + pcExMissed.length;
+    $("exScore").textContent = total ? (pcExOk + "/" + total + (pcExOk === total ? " \u2014 nailed it all!" : "")) : "no pairs to test";
+    var h = "", i;
+    for (i = 0; i < pcExMissed.length; i++) {
+      h += '<div class="extile" data-p="' + pcExMissed[i] + '" tabindex="0" role="button" aria-label="' + pcExMissed[i] + '"><img src="' + BASE + '/img/' + pcExMissed[i] + '.webp" alt="" loading="lazy" onerror="this.remove()"><div class="exp">' + pcExMissed[i] + '</div></div>';
+    }
+    $("exMissed").innerHTML = h;
+    $("exMissedWrap").hidden = !pcExMissed.length;
+    $("exRedo").hidden = !pcExMissed.length;
+    show("examRes");
+  }
+  $("pcWrap").onclick = function () { if (pcFly || performance.now() - pcGradedAt < 400) return; pcReveal(); };
+  $("pcAgain").onclick = function () { pcGrade(false); };
+  $("pcGood").onclick = function () { pcGrade(true); };
+  // tinder-style swipe on the revealed card: drag right = got it, left = missed.
+  // touch-action:none on the wrap means the browser never steals a swipe for
+  // page scrolling, so the drag works even with a thumb's vertical drift; a
+  // clearly-vertical drag (|dy| > |dx|) springs back instead of mis-grading.
+  // Swiping is disabled until the card is flipped — tap to reveal first.
+  var pcDrag = null, pcFly = false, pcGradedAt = 0;
+  var pcWrapEl = $("pcWrap");
+  var pcYesEl = pcWrapEl.querySelector(".stamp.yes"), pcNoEl = pcWrapEl.querySelector(".stamp.no");
+  function pcStamps(dx) {
+    pcYesEl.style.opacity = Math.max(0, Math.min(1, dx / 80));
+    pcNoEl.style.opacity = Math.max(0, Math.min(1, -dx / 80));
+  }
+  pcWrapEl.addEventListener("pointerdown", function (e) {
+    if (pcFly || !pcRevealed || !pcPair || e.button) return; // swipe only after the flip
+    pcWrapEl.classList.remove("pop", "anim");
+    pcDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    try { pcWrapEl.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  pcWrapEl.addEventListener("pointermove", function (e) {
+    if (!pcDrag || e.pointerId !== pcDrag.id) return;
+    var dx = e.clientX - pcDrag.x;
+    if (!pcDrag.moved && Math.abs(dx) < 8) return;
+    pcDrag.moved = true;
+    pcWrapEl.style.transform = "translateX(" + dx + "px) rotate(" + Math.max(-10, Math.min(10, dx * 0.06)) + "deg)";
+    pcStamps(dx);
+  });
+  function pcDragEnd(e) {
+    if (!pcDrag || e.pointerId !== pcDrag.id) return;
+    var cx = typeof e.clientX === "number" ? e.clientX : pcDrag.x;
+    var cy = typeof e.clientY === "number" ? e.clientY : pcDrag.y;
+    var dx = cx - pcDrag.x, dy = cy - pcDrag.y;
+    pcDrag = null;
+    pcWrapEl.classList.add("anim");
+    if (Math.abs(dx) >= 80 && Math.abs(dx) > Math.abs(dy)) {
+      pcFly = true;
+      var dir = dx > 0 ? 1 : -1;
+      pcWrapEl.style.transform = "translateX(" + 520 * dir + "px) rotate(" + 18 * dir + "deg)";
+      pcWrapEl.style.opacity = "0";
+      pcStamps(520 * dir);
+      setTimeout(function () { pcFly = false; pcGrade(dir > 0); }, 170);
+    } else {
+      pcWrapEl.style.transform = ""; pcWrapEl.style.opacity = "";
+      pcStamps(0);
+    }
+  }
+  pcWrapEl.addEventListener("pointerup", pcDragEnd);
+  pcWrapEl.addEventListener("pointercancel", pcDragEnd);
+  document.addEventListener("keydown", function (e) {
+    if ($("pairs").hidden) return;
+    if (!$("pcChoose").hidden) return; // chooser open: keys do nothing
+    if (!pcRevealed && (e.key === " " || e.key === "Enter")) { e.preventDefault(); pcReveal(); }
+    else if (pcRevealed && e.key === " ") { e.preventDefault(); pcGrade(true); }
+    else if (pcRevealed && (e.key === "1" || e.key === "x" || e.key === "X")) { e.preventDefault(); pcGrade(false); }
+    else if (pcRevealed && e.key === "2") pcGrade(true);
+  });
+
+  // ---- library: the full image wall for quick review
+  function openLb(k) {
+    var m = pairs(), img = $("lbImg");
+    img.style.display = "";
+    img.onerror = function () { img.style.display = "none"; };
+    img.src = BASE + "/img/" + k + ".webp";
+    $("lbPair").textContent = k;
+    $("lbWord").textContent = m[k] || TW[k] || "";
+    $("lbFrag").textContent = FRAG[k] || "";
+    $("lb").hidden = false;
+  }
+  function buildLib() {
+    var m = pairs(), keys = Object.keys(m).sort(), byL = {}, L, i;
+    for (i = 0; i < keys.length; i++) { L = keys[i].charAt(0); (byL[L] = byL[L] || []).push(keys[i]); }
+    var letters = Object.keys(byL).sort(), h = "";
+    for (i = 0; i < letters.length; i++) {
+      L = letters[i];
+      h += '<div class="libsec"><h3>' + L + '<span>' + byL[L].length + '</span></h3><div class="libgrid">';
+      for (var j = 0; j < byL[L].length; j++) {
+        var k = byL[L][j];
+        h += '<div class="tile" data-p="' + k + '" tabindex="0" role="button" aria-label="' + k + " " + esc(m[k]) + '">'
+          + '<img src="' + BASE + '/img/' + k + '.webp" alt="" loading="lazy" decoding="async">'
+          + '<div class="ph">' + esc(m[k]) + '</div>'
+          + '<div class="tp">' + k + '</div></div>';
+      }
+      h += '</div></div>';
+    }
+    // ---- twist-code review sections: candidate prefix systems (C/J/M), shown
+    // after the normal wall. NOT drill pairs — excluded from generation, the
+    // pairs drill and the exam; images live alongside the rest in public/img.
+    if (TWD.prefixes.length) h += '<div class="hint" style="margin:26px 0 0">Twist codes &mdash; C + the sticker where your U/D colour sits on a twisted corner (yellow on UFL&rsquo;s left side = CF).</div>';
+    for (var pi = 0; pi < TWD.prefixes.length; pi++) {
+      var P = TWD.prefixes[pi], list = [];
+      for (var oi = 0; oi < TWD.order.length; oi++) { var tk = P + TWD.order[oi]; if (TW[tk]) list.push(tk); }
+      h += '<div class="libsec"><h3>' + P + '-prefix twists<span>' + list.length + '</span></h3><div class="libgrid">';
+      for (var tj = 0; tj < list.length; tj++) {
+        var k2 = list[tj];
+        h += '<div class="tile" data-p="' + k2 + '" tabindex="0" role="button" aria-label="' + k2 + " " + esc(TW[k2]) + '">'
+          + '<img src="' + BASE + '/img/' + k2 + '.webp" alt="" loading="lazy" decoding="async">'
+          + '<div class="ph">' + esc(TW[k2]) + '</div>'
+          + '<div class="tp">' + k2 + '</div></div>';
+      }
+      h += '</div></div>';
+    }
+    $("libBody").innerHTML = h;
+    // flag tiles whose image is missing (404) — the text placeholder takes over.
+    // Listeners go on after innerHTML: 404s fire async, never before this line.
+    var tiles = $("libBody").querySelectorAll(".tile img");
+    for (i = 0; i < tiles.length; i++) tiles[i].addEventListener("error", function () { this.parentNode.classList.add("noimg"); });
+    $("libStat").textContent = keys.length + " pairs \u00b7 " + Object.keys(TW).length + " twist codes \u00b7 tap a tile to zoom";
+  }
+  // ---- tiktok feed: full-screen random review, endless reshuffled scroll
+  // Fresh shuffle on every entry; approaching the end appends another batch
+  // (first card swapped so it never repeats the batch boundary). Starred
+  // pairs get up to 3 extra copies per batch, spliced in at random spots
+  // but never right next to their twin.
+  var LS_FBOOST = "mt.feedboost.v1", sfBoost = {};
+  try { sfBoost = JSON.parse(localStorage.getItem(LS_FBOOST) || "{}") || {}; } catch (e) { sfBoost = {}; }
+  function saveBoost() { try { localStorage.setItem(LS_FBOOST, JSON.stringify(sfBoost)); } catch (e) {} }
+  function sfCardHtml(k) {
+    var m = pairs(), b = sfBoost[k] || 0;
+    return '<div class="sfCard" data-p="' + k + '">' + imgHtml(k, "sfimg")
+      + '<div class="pl">' + k + '</div><div class="sfw">' + esc(m[k]) + '</div>'
+      + (FRAG[k] ? '<div class="sff">' + esc(FRAG[k]) + '</div>' : '')
+      + '<button class="sfMore' + (b ? " on" : "") + '" aria-label="show ' + k + ' more often">' + (b ? "showing \u00d7" + b + " more" : "show more of this") + '</button></div>';
+  }
+  var sfLast = null;
+  function sfBatch(prevLast) {
+    var ks = Object.keys(pairs());
+    shuffle(ks);
+    if (prevLast && ks[0] === prevLast) { var t = ks[0]; ks[0] = ks[1]; ks[1] = t; }
+    var extras = [], k, n;
+    for (var bi = 0; bi < ks.length; bi++) { k = ks[bi]; for (n = 0; n < (sfBoost[k] || 0); n++) extras.push(k); }
+    shuffle(extras);
+    for (var ei = 0; ei < extras.length; ei++) {
+      k = extras[ei];
+      var placed = false;
+      for (var tries = 0; tries < 12 && !placed; tries++) {
+        var at = 1 + Math.floor(Math.random() * (ks.length - 1));
+        if (ks[at] !== k && ks[at - 1] !== k && (ks[at + 1] || "") !== k) { ks.splice(at, 0, k); placed = true; }
+      }
+      if (!placed) ks.push(k);
+    }
+    var h = "";
+    for (var i = 0; i < ks.length; i++) h += sfCardHtml(ks[i]);
+    sfLast = ks[ks.length - 1];
+    return h;
+  }
+  function buildFeed() {
+    var f = $("sfFeed");
+    f.innerHTML = sfBatch(null);
+    f.scrollTop = 0;
+  }
+  function sfAppend() { $("sfFeed").insertAdjacentHTML("beforeend", sfBatch(sfLast)); }
+  function sfMove(dir) {
+    var f = $("sfFeed");
+    var idx = Math.round(f.scrollTop / f.clientHeight) + dir;
+    var max = Math.max(0, Math.round(f.scrollHeight / f.clientHeight) - 1);
+    if (idx < 0) idx = 0;
+    if (idx > max) idx = max;
+    // instant jump — smooth scrolls issued from a keydown handler get
+    // cancelled by the mandatory scroll-snap re-check in some browsers
+    f.scrollTo(0, idx * f.clientHeight);
+  }
+
+
+  // ---- comms data: Hotland's UFR-buffer corner comm sheet (src/comms.js).
+  // Pair "XY": X = first target -> column X, Y = last target -> row Y. The
+  // pairs drill shows algs[pair] raw on the flip (bare setups, slash notation,
+  // wides kept verbatim); doubles (XX) are parity placeholders; same-corner
+  // pairs never memo; C/J/M are the buffer stickers.
+  var CMD = window.__COMMS__ || { order: [], names: {}, cornerOf: {}, algs: {} };
+
+  // ---- URL paths: generate = base path, pairs drill = /pairs, library = /library.
+  // Every main view owns a shareable URL; back/forward and reloads stay in sync.
+  var SUBS = { setup: "", pairs: "pairs", lib: "library", scroll: "feed" };
+  function viewFromPath(p) {
+    if (p.indexOf(BASE) !== 0) return null;
+    var sub = p.slice(BASE.length).replace(/^\\/+|\\/+$/g, "");
+    if (sub === "pairs") return "pairs";
+    if (sub === "library") return "lib";
+    if (sub === "feed" || sub === "scroll") return "scroll";
+    return "setup";
+  }
+  function enterView(v) {
+    if (v === "pairs") { pcExam = false; showChoose(); }
+    else if (v === "lib") { buildLib(); window.scrollTo(0, 0); }
+    else if (v === "scroll") buildFeed();
+    show(v);
+  }
+  function nav(view) {
+    var url = BASE + (SUBS[view] ? "/" + SUBS[view] : "");
+    if (location.pathname !== url) history.pushState({ v: view }, "", url);
+    enterView(view);
+  }
+  window.addEventListener("popstate", function () {
+    var v = viewFromPath(location.pathname);
+    if (v !== null) enterView(v);
+  });
+  $("pairsBtn").onclick = function () { nav("pairs"); };
+  // ---- drill scope chooser: ALL, or a subset of letters. The subset restricts
+  // the weighted pool to pairs whose BOTH letters are picked (a lone letter
+  // drills its double). Selection persists per device.
+  var pcScope = null, pcLetters = null;
+  var LS_PCSEL = "mt.drillsel.v1";
+  function drillPool() {
+    var keys = drillable();
+    if (pcScope !== "sub" || !pcLetters || !pcLetters.length) return keys;
+    if (pcLetters.length === 1) {
+      // a lone letter can only pair with itself in a closed subset (useless),
+      // so it opens up: drill every pair CONTAINING that letter
+      var L = pcLetters[0];
+      return keys.filter(function (k) { return k.charAt(0) === L || k.charAt(1) === L; });
+    }
+    return keys.filter(function (k) {
+      return pcLetters.indexOf(k.charAt(0)) >= 0 && pcLetters.indexOf(k.charAt(1)) >= 0;
+    });
+  }
+  function showChoose() {
+    pcScope = null; pcLetters = null;
+    $("pcChoose").hidden = false;
+    $("pcPlay").hidden = true;
+    $("pcCards").hidden = false;
+    $("pcSubPanel").hidden = true;
+  }
+  function pcSessionStart() {
+    $("pcChoose").hidden = true;
+    $("pcPlay").hidden = false;
+    pcN = 0; pcOk = 0;
+    pcNext();
+  }
+  function subChecked() {
+    var out = [], btns = $("pcSubList").querySelectorAll("button.on");
+    for (var i = 0; i < btns.length; i++) out.push(btns[i].getAttribute("data-l"));
+    return out;
+  }
+  function pcSubCount() {
+    var sel = subChecked(), n = 0, keys = drillable();
+    if (!sel.length) { $("pcSubCount").textContent = "pick at least one letter"; return; }
+    var open = sel.length === 1, L = open ? sel[0] : null;
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (open) { if (k.charAt(0) === L || k.charAt(1) === L) n++; }
+      else if (sel.indexOf(k.charAt(0)) >= 0 && sel.indexOf(k.charAt(1)) >= 0) n++;
+    }
+    $("pcSubCount").textContent = n + " pairs available";
+  }
+  function buildSubList(checked) {
+    var letters = [], seen = {}, keys = drillable();
+    for (var i = 0; i < keys.length; i++) {
+      if (!seen[keys[i].charAt(0)]) { seen[keys[i].charAt(0)] = true; letters.push(keys[i].charAt(0)); }
+    }
+    letters.sort();
+    var h = "";
+    for (var j = 0; j < letters.length; j++) {
+      h += '<button type="button" data-l="' + letters[j] + '"' + (checked.indexOf(letters[j]) >= 0 ? ' class="on"' : "") + ">" + letters[j] + "</button>";
+    }
+    $("pcSubList").innerHTML = h;
+  }
+  $("pcAll").onclick = function () { pcScope = "all"; pcLetters = null; pcSessionStart(); };
+  $("pcSubBtn").onclick = function () {
+    $("pcCards").hidden = true;
+    $("pcSubPanel").hidden = false;
+    var saved = [];
+    try { saved = JSON.parse(localStorage.getItem(LS_PCSEL) || "[]") || []; } catch (e) {}
+    buildSubList(saved);
+    pcSubCount();
+  };
+  $("pcSubList").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("button[data-l]") : null;
+    if (!b) return;
+    b.classList.toggle("on");
+    pcSubCount();
+  });
+  $("pcSubBack").onclick = function () { $("pcSubPanel").hidden = true; $("pcCards").hidden = false; };
+  $("pcSubStart").onclick = function () {
+    var sel = subChecked();
+    if (!sel.length) return;
+    pcScope = "sub";
+    pcLetters = sel;
+    try { localStorage.setItem(LS_PCSEL, JSON.stringify(sel)); } catch (e) {}
+    pcSessionStart();
+  };
+  $("pcBack").onclick = function () {
+    if ($("pcChoose").hidden) showChoose(); // mid-drill: back to the chooser
+    else nav("setup");
+  };
+  $("libBtn").onclick = function () { nav("lib"); };
+  $("libBack").onclick = function () { nav("setup"); };
+  $("feedBtn").onclick = function () { nav("scroll"); };
+  $("sfBack").onclick = function () { nav("setup"); };
+  // Endless feed: nearing the bottom appends another reshuffled batch.
+  $("sfFeed").addEventListener("scroll", function () {
+    var f = $("sfFeed");
+    if (f.scrollHeight - f.scrollTop - f.clientHeight < f.clientHeight * 2) sfAppend();
+  });
+  // Star a pair to see it a bit more often (up to 3 extra copies per batch).
+  $("sfFeed").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest(".sfMore") : null;
+    if (!b) return;
+    var k = b.closest(".sfCard").getAttribute("data-p");
+    var n = Math.min(3, (sfBoost[k] || 0) + 1);
+    sfBoost[k] = n;
+    saveBoost();
+    b.classList.add("on");
+    b.textContent = "showing \u00d7" + n + " more";
+  });
+  // The Think BIG! title is a link home (SPA-navigated; real href for new tabs).
+  $("brandHome").href = BASE;
+  $("brandHome").onclick = function (e) { e.preventDefault(); nav("setup"); };
+  // ---- "Nail it all" exam
+  $("examBtn").onclick = function () { startExam(drillable()); };
+  $("exRedo").onclick = function () { var missed = pcExMissed.slice(); startExam(missed); };
+  $("exBack").onclick = function () { nav("setup"); };
+  $("exMissed").addEventListener("click", function (e) {
+    var t = e.target.closest ? e.target.closest(".extile") : null;
+    if (t) openLb(t.getAttribute("data-p"));
+  });
+  $("libBody").addEventListener("click", function (e) {
+    var t = e.target.closest ? e.target.closest(".tile") : null;
+    if (t && !t.classList.contains("noimg")) openLb(t.getAttribute("data-p"));
+  });
+  $("libBody").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    var t = e.target.closest ? e.target.closest(".tile") : null;
+    if (t && !t.classList.contains("noimg")) { e.preventDefault(); openLb(t.getAttribute("data-p")); }
+  });
+  $("lb").onclick = function () { $("lb").hidden = true; };
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !$("lb").hidden) { $("lb").hidden = true; return; }
+    if (!$("scroll").hidden && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); sfMove(e.key === "ArrowDown" ? 1 : -1); }
+  });
+
+  // ---- mastery counter: pairs sitting at box >= 4 in the spaced-repetition stats
+  function masteredCount() {
+    var keys = drillable(), n = 0, i;
+    for (i = 0; i < keys.length; i++) { var s = pcStats[keys[i]]; if (s && s.box >= 4) n++; }
+    return n;
+  }
+  function updateMastery() {
+    $("dbCount").textContent = drillable().length + " pairs ready \u00b7 " + masteredCount() + " mastered";
+  }
+  updateMastery();
+  renderHist();
+  // Deep link: /memo-trainer/pairs or /memo-trainer/library opens that view.
+  enterView(viewFromPath(location.pathname) || "setup");
+})();
+</script>
+</body>
+</html>`;
+
+// Secret path on the misc subdomain where the app lives (unguessable, changeable).
+const SECRET_PATH = "/memo-trainer";
+
+const HTML = PAGE
+	.replace("__PAIRS_JSON__", () => JSON.stringify(DEFAULT_PAIRS))
+	.replace("__PIECES_JSON__", () => JSON.stringify(PIECE_GROUPS))
+	.replace("__STORY_JSON__", () => JSON.stringify({ frags: FRAGMENTS, passive: PASSIVE, active: ACTIVE, adv: ADV, fin: FIN }))
+	.replace("__BASE_JSON__", () => JSON.stringify(SECRET_PATH))
+	.replace("__TWISTS_JSON__", () => JSON.stringify({ words: TWIST_PAIRS, order: TWIST_ORDER, prefixes: TWIST_PREFIXES }))
+	.replace("__COMMS_JSON__", () => JSON.stringify({ order: COMM_ORDER, names: COMM_NAMES, cornerOf: COMM_CORNER, algs: COMM_ALGS }));
+
+export default {
+	async fetch(request, env) {
+		const p = new URL(request.url).pathname;
+		if (p === SECRET_PATH) return serve();
+		if (p.startsWith(SECRET_PATH + "/")) {
+			if (p === SECRET_PATH + "/health") return new Response("ok");
+			if (p.startsWith(SECRET_PATH + "/img/")) {
+				const res = await env.ASSETS.fetch(new Request("https://assets.local" + p.slice(SECRET_PATH.length)));
+				if (!res.ok) return new Response("Not found", { status: 404 });
+				const r = new Response(res.body, res);
+				r.headers.set("cache-control", "public, max-age=31536000, immutable");
+				return r;
+			}
+			return serve();
+		}
+		return new Response("Not found", { status: 404 });
+	},
+};
+
+function serve() {
+	return new Response(HTML, {
+		headers: {
+			"content-type": "text/html; charset=utf-8",
+			"cache-control": "no-store",
+			"x-robots-tag": "noindex, nofollow",
+			"referrer-policy": "no-referrer",
+		},
+	});
+}

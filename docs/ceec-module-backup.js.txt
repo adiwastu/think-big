@@ -1,0 +1,315 @@
+// REMOVED 2026-12-07 from src/index.js at user request — the CEEC trainer tab was
+// taken out of the app. This is the full client module, preserved verbatim so it
+// can be restored. See docs/CEEC.md for the full explanation of the trainer.
+
+  // ---- CEEC trainer: trains the gap between corner memo and corner recall.
+  // Phases: corner memo (own cube) -> silent run -> edge read -> say aloud
+  // (120bpm metronome) -> blind exec -> recall cue -> recall (edges typed and
+  // app-graded, corners self-marked) -> log. Edge strings use the user's edge
+  // lettering (src/edges.js, buffer KU): no repeated letters per string,
+  // consecutive targets never share a piece, odd target count doubles the
+  // final letter. Space/tap = main action, R restarts, M mutes.
+  var ED = window.__EDGES__ || { pieces: [], buffer: "", targets: [], partner: {} };
+  var LS_CEEC = "mt.ceec.v1", LS_CEEC_SET = "mt.ceec.set.v1";
+  var ceecLog = [];
+  try { ceecLog = JSON.parse(localStorage.getItem(LS_CEEC) || "[]") || []; } catch (e) { ceecLog = []; }
+  var ceecSet = { level: 1, pairs: 6, read: 10, reps: 2, blind: 40, cornerT: 20, mute: false, pool: "", own: "" };
+  try {
+    var ceecSaved = JSON.parse(localStorage.getItem(LS_CEEC_SET) || "{}");
+    if (ceecSaved && typeof ceecSaved === "object") for (var csk in ceecSaved) ceecSet[csk] = ceecSaved[csk];
+  } catch (e) {}
+  function ceecSaveSet() { try { localStorage.setItem(LS_CEEC_SET, JSON.stringify(ceecSet)); } catch (e) {} }
+  function ceecSaveLog() { try { localStorage.setItem(LS_CEEC, JSON.stringify(ceecLog)); } catch (e) {} }
+  function ceecNorm(s) { return (s || "").toUpperCase().replace(/[^A-Z]/g, ""); }
+
+  var ceec = { phase: "idle", t0: 0, pairs: [], answer: "", corners: null, edges: null, late: null, iv: null, tickAt: 0, ticks: 0, ticksDone: 0, ctx: null };
+
+  // Build the rep's edge string: own paste > allowed pool > random generator.
+  // Random: draw targets from the 22 letters, never the previous letter's
+  // piece-partner; ~1 in 4 strings gets an odd target count (final letter doubled).
+  function ceecBuildString() {
+    var own = ceecNorm(ceecSet.own);
+    if (own.length >= 4 && own.length % 2 === 0) {
+      var ops = [];
+      for (var oi = 0; oi < own.length; oi += 2) ops.push(own.slice(oi, oi + 2));
+      return ops;
+    }
+    var n = Math.max(2, Math.min(12, Number(ceecSet.pairs) || 6));
+    if (ceecSet.level === 3 && n < 9) n = 9; // level 3: 9 pairs (or set repeats to 4 yourself)
+    var pool = (ceecSet.pool || "").toUpperCase().match(/[A-Z]{2}/g) || [];
+    if (pool.length >= n) {
+      var drawn = shuffle(pool.slice()), out = [], used = {};
+      for (var d = 0; d < drawn.length && out.length < n; d++) {
+        var pk = drawn[d];
+        if (used[pk[0]] || used[pk[1]]) continue;
+        used[pk[0]] = used[pk[1]] = true;
+        out.push(pk);
+      }
+      out.sort(function (a, b) { return (a[0] === a[1] ? 1 : 0) - (b[0] === b[1] ? 1 : 0); }); // doubles sink to the end
+      if (out.length === n) return out;
+    }
+    var parity = Math.random() < 0.25;
+    var targets = parity ? n * 2 - 1 : n * 2;
+    var seq = [], prev = null, guard = 0;
+    while (seq.length < targets && guard++ < 500) {
+      var cands = [];
+      for (var ti = 0; ti < ED.targets.length; ti++) {
+        var l = ED.targets[ti];
+        if (seq.indexOf(l) >= 0) continue;
+        if (prev && ED.partner[prev] === l) continue;
+        cands.push(l);
+      }
+      if (!cands.length) break;
+      prev = cands[Math.floor(Math.random() * cands.length)];
+      seq.push(prev);
+    }
+    if (parity && seq.length === targets) seq.push(seq[seq.length - 1]);
+    var ps = [];
+    for (var s = 0; s + 1 < seq.length; s += 2) ps.push(seq[s] + seq[s + 1]);
+    return ps;
+  }
+
+  // Web Audio: lazy ctx (created on the first user gesture), beeps + soft ticks.
+  function ceecAudio() {
+    if (!ceec.ctx) { try { ceec.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ceec.ctx = null; } }
+    if (ceec.ctx && ceec.ctx.state === "suspended") ceec.ctx.resume();
+    return ceec.ctx;
+  }
+  function ceecTone(freq, dur, gain) {
+    if (ceecSet.mute) return;
+    var ctx = ceecAudio();
+    if (!ctx) return;
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = freq;
+    o.type = "sine";
+    g.gain.setValueAtTime(gain, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.start();
+    o.stop(ctx.currentTime + dur);
+  }
+  function ceecBeep() { ceecTone(880, 0.18, 0.25); }
+  function ceecBeep2() { ceecTone(880, 0.15, 0.25); setTimeout(function () { ceecTone(880, 0.15, 0.25); }, 180); }
+  function ceecTickSnd() { ceecTone(1250, 0.03, 0.09); }
+
+  function ceecHalt() { if (ceec.iv) { clearInterval(ceec.iv); ceec.iv = null; } }
+  function ceecGoto(phase) {
+    ceec.phase = phase;
+    ceec.t0 = performance.now();
+    if (phase === "say") { ceec.ticks = ceec.pairs.length * (Number(ceecSet.reps) || 2); ceec.ticksDone = 0; ceec.tickAt = ceec.t0 + 400; }
+    $("ceecRecall").hidden = phase !== "recall";
+    ceecRender();
+    if (!ceec.iv) ceec.iv = setInterval(ceecFrame, 100);
+  }
+  function ceecStartRep() {
+    ceec.pairs = ceecBuildString();
+    ceec.answer = ceec.pairs.join(" ");
+    ceec.corners = null; ceec.edges = null; ceec.late = null;
+    $("ceecIn").value = "";
+    ceecMarkBtns();
+    ceecGoto("corner");
+  }
+  function ceecRestart() {
+    if (ceec.phase === "idle" || !ceec.pairs.length) return;
+    ceecHalt();
+    ceec.corners = null; ceec.edges = null; ceec.late = null;
+    $("ceecIn").value = "";
+    ceecMarkBtns();
+    ceecGoto("corner");
+  }
+  function ceecAction() {
+    ceecAudio(); // unlock audio inside the gesture
+    if (ceec.phase === "idle" || ceec.phase === "result") { ceecStartRep(); return; }
+    if (ceec.phase === "corner") { ceecGoto("silent"); return; }
+    if (ceec.phase === "blind") { ceecBeep2(); ceecGoto("cue"); return; }
+    if (ceec.phase === "recall") ceecSubmit();
+  }
+  function ceecSubmit() {
+    if (ceec.phase !== "recall") return;
+    var typed = ceecNorm($("ceecIn").value);
+    if (!typed.length) { $("ceecMark").textContent = "type the edge string first (R restarts the rep)"; return; }
+    ceec.edges = typed === ceecNorm(ceec.answer);
+    ceecLog.push({ ts: Date.now(), level: Number(ceecSet.level) || 1, corners: ceec.corners, edges: ceec.edges, late: ceec.late });
+    if (ceecLog.length > 400) ceecLog = ceecLog.slice(-400);
+    ceecSaveLog();
+    ceecStatsRender();
+    ceecGoto("result");
+  }
+  // One 100ms frame drives every timed phase; transitions beep per the flow.
+  function ceecFrame() {
+    var now = performance.now(), el = (now - ceec.t0) / 1000;
+    if (ceec.phase === "silent" && el >= 3) { ceecBeep(); ceecGoto("read"); return; }
+    if (ceec.phase === "read" && el >= (Number(ceecSet.read) || 10)) { ceecBeep(); ceecGoto("say"); return; }
+    if (ceec.phase === "say") {
+      while (ceec.tickAt <= now && ceec.ticksDone < ceec.ticks) { ceecTickSnd(); ceec.ticksDone++; ceec.tickAt += 500; }
+      if (ceec.ticksDone >= ceec.ticks) { ceecBeep(); ceecGoto("blind"); return; }
+    }
+    if (ceec.phase === "blind" && el >= (Number(ceecSet.blind) || 40)) { ceecBeep2(); ceecGoto("cue"); return; }
+    if (ceec.phase === "cue" && el >= 2) { ceecGoto("recall"); return; }
+    if (ceec.phase !== "result") ceecRender();
+  }
+  function ceecPairHtml() {
+    var m = pairs(), h = "";
+    for (var i = 0; i < ceec.pairs.length; i++) {
+      var w = m[ceec.pairs[i]] || "";
+      h += '<div><div class="ep">' + ceec.pairs[i] + '</div>' + (w ? '<div class="ew">' + esc(w) + '</div>' : '') + '</div>';
+    }
+    return h;
+  }
+  function ceecRender() {
+    var p = ceec.phase, now = performance.now(), el = (now - ceec.t0) / 1000;
+    var names = { idle: "ready", corner: "corner memo", silent: "silent run", read: "edge read", say: "say aloud", blind: "blindfold edges", cue: "recall cue", recall: "recall", result: "result" };
+    $("ceecPhase").textContent = names[p] || p;
+    var big = $("ceecBig"), txt = $("ceecText"), sub = $("ceecSub"), pr = $("ceecPairs");
+    big.className = "";
+    big.textContent = "";
+    txt.textContent = "";
+    sub.textContent = "";
+    pr.innerHTML = "";
+    $("ceecMark").textContent = "";
+    if (p === "idle") {
+      txt.textContent = "press space or tap to start the rep";
+    } else if (p === "corner") {
+      big.textContent = el.toFixed(1) + "s";
+      if (el > (Number(ceecSet.cornerT) || 20)) big.classList.add("over");
+      txt.textContent = "memo the corners on your cube";
+      sub.textContent = "target " + (Number(ceecSet.cornerT) || 20) + "s \u00b7 space / tap when done";
+    } else if (p === "silent") {
+      big.textContent = Math.max(0, 3 - el).toFixed(1);
+      txt.textContent = "run the story, no words, end on image one";
+    } else if (p === "read") {
+      big.textContent = Math.max(0, (Number(ceecSet.read) || 10) - el).toFixed(1);
+      txt.textContent = "memorize the edge string";
+      pr.innerHTML = ceecPairHtml();
+    } else if (p === "say") {
+      txt.textContent = "say it " + (Number(ceecSet.reps) || 2) + "\u00d7, same voice, steady beat";
+      sub.textContent = "tick " + Math.min(ceec.ticksDone, ceec.ticks) + "/" + ceec.ticks + " \u00b7 120 bpm";
+    } else if (p === "blind") {
+      big.textContent = Math.ceil(Math.max(0, (Number(ceecSet.blind) || 40) - el));
+      txt.textContent = "execute the edges";
+      sub.textContent = "space / tap to end early";
+    } else if (p === "cue") {
+      txt.textContent = "one breath, thumbs in, image one";
+    } else if (p === "recall") {
+      txt.textContent = "type the edge string, mark the corners";
+      sub.textContent = "space / tap to submit";
+    } else if (p === "result") {
+      big.textContent = ceec.edges ? "clean" : "missed";
+      big.classList.add(ceec.edges ? "good" : "bad");
+      txt.textContent = "correct string:";
+      pr.innerHTML = ceecPairHtml();
+      sub.textContent = "corners: " + (ceec.corners === true ? "right" : ceec.corners === false ? "wrong" : "not marked")
+        + " \u00b7 edges: " + (ceec.edges ? "clean" : "missed")
+        + (ceec.late != null ? " \u00b7 image one " + ceec.late.toFixed(1) + "s late" : "");
+      $("ceecMark").textContent = "space / tap starts the next rep";
+    }
+  }
+  function ceecMarkBtns() {
+    $("ceecCr").classList.toggle("on", ceec.corners === true);
+    $("ceecCw").classList.toggle("on", ceec.corners === false);
+    $("ceecCw").classList.toggle("neg", ceec.corners === false);
+    var l = $("ceecLate");
+    l.textContent = ceec.late == null ? "late" : "late " + ceec.late.toFixed(1) + "s";
+    l.classList.toggle("on", ceec.late != null);
+  }
+  function ceecStatsRender() {
+    var last = ceecLog.slice(-10), hc = "", he = "";
+    for (var i = 0; i < 10; i++) {
+      var r = last[i];
+      hc += '<span class="d' + (r ? (r.corners === true ? "" : " bad") : " dim") + '"></span>';
+      he += '<span class="d' + (r ? (r.edges === true ? "" : " bad") : " dim") + '"></span>';
+    }
+    $("ceecDots").innerHTML = '<div class="drow"><span class="dl">corners</span>' + hc + '</div><div class="drow"><span class="dl">edges</span>' + he + '</div>';
+    var byL = {};
+    for (var j = 0; j < ceecLog.length; j++) {
+      var b = (byL[ceecLog[j].level] = byL[ceecLog[j].level] || { n: 0, c: 0, e: 0 });
+      b.n++;
+      if (ceecLog[j].corners === true) b.c++;
+      if (ceecLog[j].edges === true) b.e++;
+    }
+    var keys = Object.keys(byL).sort(), s = "";
+    for (var k2 = 0; k2 < keys.length; k2++) s += (k2 ? " \u00b7 " : "") + "L" + keys[k2] + " corners " + byL[keys[k2]].c + "/" + byL[keys[k2]].n + ", edges " + byL[keys[k2]].e + "/" + byL[keys[k2]].n;
+    $("ceecScores").textContent = s || "no reps yet";
+    // move up: >= 8 of the last 10 reps at the CURRENT level clean on both marks
+    var lvl = Number(ceecSet.level) || 1, atL = [];
+    for (var q = 0; q < ceecLog.length; q++) if (ceecLog[q].level === lvl) atL.push(ceecLog[q]);
+    atL = atL.slice(-10);
+    var clean = 0;
+    for (var c2 = 0; c2 < atL.length; c2++) if (atL[c2].corners === true && atL[c2].edges === true) clean++;
+    $("ceecMove").textContent = (atL.length >= 8 && clean >= 8) ? "8 of the last 10 clean at level " + lvl + " \u2014 move up" : "";
+  }
+  function ceecSyncSet() {
+    $("ceecLevel").value = String(ceecSet.level);
+    $("ceecPairsN").value = ceecSet.pairs;
+    $("ceecReadS").value = ceecSet.read;
+    $("ceecReps").value = ceecSet.reps;
+    $("ceecBlind").value = ceecSet.blind;
+    $("ceecCornerT").value = ceecSet.cornerT;
+    $("ceecPool").value = ceecSet.pool;
+    $("ceecOwn").value = ceecSet.own;
+    $("ceecMute").textContent = ceecSet.mute ? "Muted" : "Sound on";
+  }
+  function ceecEnter() {
+    ceecHalt();
+    ceec.phase = "idle";
+    ceecSyncSet();
+    ceecRender();
+    ceecStatsRender();
+    window.scrollTo(0, 0);
+  }
+  $("ceecDisp").onclick = ceecAction;
+  $("ceecGo").onclick = function () { ceecReadSetInline(); ceecStartRep(); };
+  $("ceecMute").onclick = function () { ceecSet.mute = !ceecSet.mute; ceecSaveSet(); $("ceecMute").textContent = ceecSet.mute ? "Muted" : "Sound on"; };
+  $("ceecCr").onclick = function () { ceec.corners = true; ceecMarkBtns(); };
+  $("ceecCw").onclick = function () { ceec.corners = false; ceecMarkBtns(); };
+  $("ceecLate").onclick = function () { if (ceec.phase !== "recall") return; ceec.late = (performance.now() - ceec.t0) / 1000; ceecMarkBtns(); };
+  $("ceecIn").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); ceecSubmit(); } });
+  $("ceecCsv").onclick = function () {
+    var rows = ["date,level,corners,edges,late_s"];
+    for (var i = 0; i < ceecLog.length; i++) {
+      var r = ceecLog[i];
+      rows.push(new Date(r.ts).toISOString() + "," + r.level + "," + (r.corners === true ? "ok" : r.corners === false ? "fail" : "") + "," + (r.edges === true ? "ok" : r.edges === false ? "fail" : "") + "," + (r.late == null ? "" : r.late.toFixed(1)));
+    }
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([rows.join("\\n")], { type: "text/csv" }));
+    a.download = "ceec-log.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+  $("ceecClear").onclick = function () {
+    if (!confirm("Clear the whole CEEC log?")) return;
+    ceecLog = [];
+    ceecSaveLog();
+    ceecStatsRender();
+  };
+  $("ceecBack").onclick = function () { nav("setup"); };
+  // settings inputs persist on change; level changes refresh the move-up note
+  var ceecSetIds = ["ceecLevel", "ceecPairsN", "ceecReadS", "ceecReps", "ceecBlind", "ceecCornerT", "ceecPool", "ceecOwn"];
+  for (var csi = 0; csi < ceecSetIds.length; csi++) {
+    $(ceecSetIds[csi]).addEventListener("change", function () {
+      ceecReadSetInline();
+      if (ceec.phase === "idle") ceecRender();
+      ceecStatsRender();
+    });
+  }
+  function ceecReadSetInline() {
+    ceecSet.level = Number($("ceecLevel").value) || 1;
+    ceecSet.pairs = Math.max(2, Math.min(12, Number($("ceecPairsN").value) || 6));
+    ceecSet.read = Math.max(3, Math.min(60, Number($("ceecReadS").value) || 10));
+    ceecSet.reps = Math.max(1, Math.min(8, Number($("ceecReps").value) || 2));
+    ceecSet.blind = Math.max(5, Math.min(300, Number($("ceecBlind").value) || 40));
+    ceecSet.cornerT = Math.max(5, Math.min(120, Number($("ceecCornerT").value) || 20));
+    ceecSet.pool = $("ceecPool").value;
+    ceecSet.own = $("ceecOwn").value;
+    ceecSaveSet();
+  }
+  document.addEventListener("keydown", function (e) {
+    if ($("ceec").hidden) return;
+    var tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON") return;
+    if (e.key === " ") { e.preventDefault(); if (!e.repeat) ceecAction(); }
+    else if (e.key === "r" || e.key === "R") { if (!e.repeat) ceecRestart(); }
+    else if (e.key === "m" || e.key === "M") { ceecSet.mute = !ceecSet.mute; ceecSaveSet(); $("ceecMute").textContent = ceecSet.mute ? "Muted" : "Sound on"; }
+  });

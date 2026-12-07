@@ -1015,6 +1015,28 @@ window.__COMMS__ = __COMMS_JSON__;
   renderHist();
   // Deep link: /memo-trainer/pairs or /memo-trainer/library opens that view.
   enterView(viewFromPath(location.pathname) || "setup");
+  // wired-button/wired-input style their inner <button>/<input> with uppercase,
+  // own letter-spacing and weight 400 — pin them to the app's type (main's
+  // button rule: font inherit, weight 600, letter-spacing .01em). The
+  // elements upgrade asynchronously (esm.sh module), so pin after definition.
+  function pinWired(el) {
+    var sr = el.shadowRoot;
+    if (!sr || sr.querySelector("style.mtFont")) return;
+    var st = document.createElement("style");
+    st.className = "mtFont";
+    st.textContent = ":host button,:host input,:host textarea{font:inherit;font-weight:600;letter-spacing:.01em;text-transform:none;}";
+    sr.appendChild(st);
+  }
+  function pinAllWired() {
+    var els = document.querySelectorAll("wired-button, wired-input");
+    for (var i = 0; i < els.length; i++) pinWired(els[i]);
+  }
+  if (window.customElements) {
+    Promise.all([
+      customElements.whenDefined("wired-button"),
+      customElements.whenDefined("wired-input"),
+    ]).then(pinAllWired);
+  }
 })();
 </script>
 </body>

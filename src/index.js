@@ -50,8 +50,7 @@ const PAGE = `<!doctype html>
   :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
   header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0 18px; border-bottom:1px solid var(--line); }
-  body.home header { justify-content:center; position:relative; }
-  body.home #ghLink { position:absolute; right:0; top:50%; transform:translateY(-50%); }
+  body.home header { flex-direction:column-reverse; align-items:center; gap:12px; }
   #hRight { display:flex; align-items:center; gap:14px; }
   #ghLink { display:flex; align-items:center; color:var(--dim); }
   #ghLink:hover { color:var(--blue); }

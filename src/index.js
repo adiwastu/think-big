@@ -128,8 +128,12 @@ const PAGE = `<!doctype html>
   #pcCard { position:absolute; inset:0; transform-style:preserve-3d; -webkit-transform-style:preserve-3d; transition:transform .32s cubic-bezier(.4,.1,.2,1); }
   #pcCard.flipped { transform:rotateY(180deg); }
   #pcCard.noanim { transition:none !important; }
-  .pcFace { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; background:transparent; border:10px solid transparent; border-image-source:var(--sketchline); border-image-slice:30; border-image-width:10px; padding:44px 20px 36px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
-  .pcFace.pcBack { transform:rotateY(180deg); }
+  .pcFace { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; background:var(--ink2); border:10px solid transparent; border-image-source:var(--sketchline); border-image-slice:30; border-image-width:10px; padding:44px 20px 36px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  /* the faces are coplanar; some phone GPUs ignore backface-visibility and the
+     front face bleeds through mirrored — offset each face 1px toward its own
+     viewer side so the facing face always wins the z-sort */
+  .pcFace.pcFront { transform:translateZ(1px); }
+  .pcFace.pcBack { transform:rotateY(180deg) translateZ(1px); }
   .pcFront .pcq { margin-top:16px; }
   #pcCard img { -webkit-user-drag:none; }
   #pcWrap.anim { transition:transform .17s ease-out, opacity .17s ease-out; }

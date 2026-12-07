@@ -199,7 +199,7 @@ const PAGE = `<!doctype html>
 
   /* drill entry: ALL / SUBSETS chooser + letter checklist */
   .pcCards { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px; }
-  .pcTile { width:100%; height:110px; font-size:1.5rem; color:var(--blue); }
+  .pcTile { width:100%; height:110px; font-size:1.5rem; color:var(--blue); display:flex; align-items:center; justify-content:center; cursor:pointer; background:transparent; }
   .pcTile:hover { filter:brightness(1.03); }
   .pcTile .pt { font-family:"JetBrains Mono", monospace; font-weight:800; font-size:1.5rem; letter-spacing:.08em; color:var(--blue); }
   .pcTile .pd { color:var(--dim); font-size:.85rem; }
@@ -244,8 +244,8 @@ const PAGE = `<!doctype html>
   <section id="pairs" hidden>
     <div id="pcChoose" hidden>
       <div id="pcCards" class="pcCards">
-        <wired-button id="pcAll" class="pcTile">ALL</wired-button>
-        <wired-button id="pcSubBtn" class="pcTile">SUBSETS</wired-button>
+        <wired-card id="pcAll" class="pcTile" role="button" tabindex="0" aria-label="ALL — every drillable pair">ALL</wired-card>
+        <wired-card id="pcSubBtn" class="pcTile" role="button" tabindex="0" aria-label="SUBSETS — pick the letters">SUBSETS</wired-card>
       </div>
       <div id="pcSubPanel" hidden>
         <div class="hint" style="margin-top:16px">drill only pairs built from these letters &mdash; a single letter drills every pair containing it:</div>
@@ -823,6 +823,11 @@ window.__COMMS__ = __COMMS_JSON__;
   // wides kept verbatim); doubles (XX) are parity placeholders; same-corner
   // pairs never memo; C/J/M are the buffer stickers.
   var CMD = window.__COMMS__ || { order: [], names: {}, cornerOf: {}, algs: {} };
+  // wired elements draw their sketch at whatever size the host is when the
+  // async webfont swaps in — nudge a resize once fonts settle so they redraw
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { window.dispatchEvent(new Event("resize")); });
+  }
 
   // ---- URL paths: generate = base path, pairs drill = /pairs, library = /library.
   // Every main view owns a shareable URL; back/forward and reloads stay in sync.
@@ -912,6 +917,7 @@ window.__COMMS__ = __COMMS_JSON__;
     $("pcSubList").innerHTML = h;
   }
   $("pcAll").onclick = function () { pcScope = "all"; pcLetters = null; pcSessionStart(); };
+  $("pcAll").addEventListener("keydown", function (e) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); this.click(); } });
   $("pcSubBtn").onclick = function () {
     $("pcCards").hidden = true;
     $("pcSubPanel").hidden = false;
@@ -920,6 +926,7 @@ window.__COMMS__ = __COMMS_JSON__;
     buildSubList(saved);
     pcSubCount();
   };
+  $("pcSubBtn").addEventListener("keydown", function (e) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); this.click(); } });
   $("pcSubList").addEventListener("click", function (e) {
     var b = e.target.closest ? e.target.closest("button[data-l]") : null;
     if (!b) return;

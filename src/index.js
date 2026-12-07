@@ -199,7 +199,7 @@ const PAGE = `<!doctype html>
 
   /* drill entry: ALL / SUBSETS chooser + letter checklist */
   .pcCards { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px; }
-  .pcTile { background:transparent; color:var(--paper); border:8px solid transparent; border-image-source:var(--sketchline); border-image-slice:30; border-image-width:8px; padding:34px 12px 26px; display:flex; flex-direction:column; align-items:center; gap:6px; cursor:pointer; }
+  .pcTile { width:100%; height:110px; font-size:1.5rem; color:var(--blue); }
   .pcTile:hover { filter:brightness(1.03); }
   .pcTile .pt { font-family:"JetBrains Mono", monospace; font-weight:800; font-size:1.5rem; letter-spacing:.08em; color:var(--blue); }
   .pcTile .pd { color:var(--dim); font-size:.85rem; }
@@ -244,8 +244,8 @@ const PAGE = `<!doctype html>
   <section id="pairs" hidden>
     <div id="pcChoose" hidden>
       <div id="pcCards" class="pcCards">
-        <button id="pcAll" class="pcTile"><span class="pt">ALL</span></button>
-        <button id="pcSubBtn" class="pcTile"><span class="pt">SUBSETS</span></button>
+        <wired-button id="pcAll" class="pcTile">ALL</wired-button>
+        <wired-button id="pcSubBtn" class="pcTile">SUBSETS</wired-button>
       </div>
       <div id="pcSubPanel" hidden>
         <div class="hint" style="margin-top:16px">drill only pairs built from these letters &mdash; a single letter drills every pair containing it:</div>

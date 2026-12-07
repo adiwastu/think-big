@@ -211,11 +211,16 @@ const PAGE = `<!doctype html>
   .pcLetters button { font-family:"JetBrains Mono", monospace; font-weight:700; font-size:1rem; min-width:44px; padding:9px 0; background:var(--ink2); color:var(--paper); box-shadow:inset 0 0 0 1.5px var(--line); }
   .pcLetters button.on { background:var(--blue); color:#fff; box-shadow:none; }
 
-  /* normal-font pass: same display list, but JetBrains Mono heavy (main's gofunc style) */
-  h1.brand, #timer, .pl, .grow .gp, .kp, #pcWrap .stamp, #pcPair, .extile .exp, .tile .tp, #lbPair, .libsec h3 {
-    font-family:"JetBrains Mono", monospace; font-weight:800;
+  /* gofunc-style display faces: JetBrains Mono heavy everywhere Anton was,
+     Inter body. Declared last so it wins over the per-rule font stacks.
+     (.libsec h3 keeps its base stack on main, so it stays out of the family
+     list here too — only its weight follows main's 700.) */
+  h1.brand, #timer, .pl, .grow .gp, .kp, #pcWrap .stamp, #pcPair, .extile .exp, .tile .tp, #lbPair {
+    font-family:"JetBrains Mono", monospace;
   }
-  wired-button, wired-input { font-size:1.05rem; font-family:inherit; }
+  h1.brand, #timer, .pl, .grow .gp, .kp, #pcWrap .stamp, #pcPair, #lbPair { font-weight:800; }
+  .tile .tp, .extile .exp, .libsec h3 { font-weight:700; }
+  wired-button, wired-input { font:inherit; font-weight:600; letter-spacing:.01em; }
 
   [hidden] { display:none !important; }
 </style>
@@ -247,8 +252,8 @@ const PAGE = `<!doctype html>
   <section id="pairs" hidden>
     <div id="pcChoose" hidden>
       <div id="pcCards" class="pcCards">
-        <wired-card id="pcAll" class="pcTile" role="button" tabindex="0" aria-label="ALL — every drillable pair">ALL</wired-card>
-        <wired-card id="pcSubBtn" class="pcTile" role="button" tabindex="0" aria-label="SUBSETS — pick the letters">SUBSETS</wired-card>
+        <wired-card id="pcAll" class="pcTile" role="button" tabindex="0" aria-label="ALL — every drillable pair"><span class="pt">ALL</span></wired-card>
+        <wired-card id="pcSubBtn" class="pcTile" role="button" tabindex="0" aria-label="SUBSETS — pick the letters"><span class="pt">SUBSETS</span></wired-card>
       </div>
       <div id="pcSubPanel" hidden>
         <div class="hint" style="margin-top:16px">drill only pairs built from these letters &mdash; a single letter drills every pair containing it:</div>

@@ -126,7 +126,11 @@ const PAGE = `<!doctype html>
   #pcCard.flipped { transform:rotateY(180deg); }
   #pcCard.noanim { transition:none !important; }
   .pcFace { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; background:var(--ink2); border:1px solid var(--line); border-radius:0; box-shadow:0 2px 0 rgba(23,29,58,.08); padding:44px 20px 36px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
-  .pcFace.pcBack { transform:rotateY(180deg); }
+  /* the faces are coplanar; some phone GPUs ignore backface-visibility and the
+     away-facing face bleeds through mirrored — offset each face 1px toward its
+     own viewer side so the facing face always wins the z-sort */
+  .pcFace.pcFront { transform:translateZ(1px); }
+  .pcFace.pcBack { transform:rotateY(180deg) translateZ(1px); }
   .pcFront .pcq { margin-top:16px; }
   #pcCard img { -webkit-user-drag:none; }
   #pcWrap.anim { transition:transform .17s ease-out, opacity .17s ease-out; }

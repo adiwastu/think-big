@@ -390,9 +390,11 @@ window.__COMMS__ = __COMMS_JSON__;
   var views = ["setup", "memo", "recall", "key", "pairs", "lib", "examRes", "scroll"];
   function show(id) {
     for (var i = 0; i < views.length; i++) $(views[i]).hidden = (views[i] !== id);
-    // Header modes: home style (centered title, no timer) on setup + library;
-    // title left with the timer only in the pairs drill and the memo flow.
-    var timed = id === "pairs" || id === "memo" || id === "recall" || id === "key";
+    // Header modes: the header timer belongs to the memo flow only (the only
+    // place something actually runs it): memo → recall → key. Everything else
+    // (home, library, feed, pairs chooser/drill/exam) gets the centered
+    // home-style header with no timer.
+    var timed = id === "memo" || id === "recall" || id === "key";
     $("timer").hidden = !timed;
     document.body.classList.toggle("home", !timed);
   }

@@ -47,6 +47,8 @@ const PAGE = `<!doctype html>
   }
   .wrap::before { left:-13px; }
   .wrap::after { right:-13px; }
+  /* the library wall is full-bleed — the ticket edges would cut through it */
+  body.onlib .wrap::before, body.onlib .wrap::after { display:none; }
   :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
   header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0 18px; border-bottom:1px solid var(--line); }
@@ -836,6 +838,7 @@ window.__COMMS__ = __COMMS_JSON__;
     if (v === "pairs") { pcExam = false; showChoose(); }
     else if (v === "lib") { buildLib(); window.scrollTo(0, 0); }
     else if (v === "scroll") buildFeed();
+    document.body.classList.toggle("onlib", v === "lib"); // full-bleed wall: hide the wavy edges
     show(v);
   }
   function nav(view) {

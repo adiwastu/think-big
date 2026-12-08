@@ -64,8 +64,12 @@ const PAGE = `<!doctype html>
   body.home h1.brand { font-size:2.4rem; }
   h1.brand { font-family:Anton, sans-serif; font-weight:400; font-size:1.9rem; letter-spacing:.04em; margin:0; line-height:1; rotate:-2deg; }
   h1.brand a { display:flex; align-items:center; gap:9px; color:inherit; text-decoration:none; }
-  h1 .big { background:var(--blue); color:#fff; padding:5px 12px 6px; border-radius:0; rotate:2deg; }
-  h1 .bang { border:2px solid var(--blue); color:var(--blue); padding:5px 11px 6px; border-radius:0; rotate:-4deg; }
+  /* title chips: hand-drawn sketch rectangle (stretched whole-shape SVG, so the
+     stroke stays connected — border-image slices break on small chips), blue
+     stroke to keep the brand's blue */
+  h1 .big, h1 .bang { color:var(--blue); padding:3px 11px 5px; border-radius:0; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M11 6C36 3 63 5 89 5C95 5 96 9 95 28C96 54 94 71 96 87C96 93 91 95 71 94C49 96 27 94 13 95C7 95 4 91 5 73C3 51 5 33 4 15C4 8 7 7 11 6Z' fill='none' stroke='%230055ff' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center/100% 100% no-repeat; }
+  h1 .big { rotate:2deg; }
+  h1 .bang { rotate:-4deg; }
   #timer { font-family:Anton, sans-serif; font-weight:400; font-size:2.6rem; line-height:1; letter-spacing:.04em; font-variant-numeric:tabular-nums; min-width:4.6ch; text-align:right; }
   #timer.live { color:var(--blue); }
 

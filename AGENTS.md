@@ -34,11 +34,17 @@ The user explicitly asked that the two projects never be mixed up.
 - `src/fragments.js` — scene fragments + connector banks for the answer-key story.
 - `src/index.js` — the Worker: one inline HTML page, client-side views with URL paths
   (`/memo-trainer` generate, `/memo-trainer/pairs` tinder-style drill with ALL/subset
-  chooser, `/memo-trainer/library`, `/memo-trainer/feed` tiktok-style random review;
-  memo/recall/key are transient). Base path = `SECRET_PATH`,
-  injected into the page as `__BASE_JSON__`.
+  chooser, `/memo-trainer/library`, `/memo-trainer/feed` tiktok-style random review,
+  `/memo-trainer/chinese` Mandarin tone/vocab flashcards; memo/recall/key are transient).
+  Base path = `SECRET_PATH`, injected into the page as `__BASE_JSON__`.
 - `src/twists.js` — twist codes (adopted C-prefix system, 14 side-sticker codes).
   Library-only review; excluded from generation, the pairs drill and the exam.
+- `src/chinese.js` + `public/data/cn-vocab.json` — the /chinese Mandarin trainer:
+  tone-pair grid (20 cells), minimal pairs, sandhi, guide (from the tones-guide PDF)
+  and the HSK 3.0 first-1,000-words vocab, which the client fetches from
+  `/data/cn-vocab.json` (the worker proxies `/data/*` to ASSETS with a 1h cache).
+  Vocab SRS lives in `mt.cn.srs.v1`. Regenerate the vocab JSON with
+  `pdftotext -layout "FIRST 1000 Words.pdf" words.txt && python tools/gen-cn-vocab.py words.txt`.
 - `src/edges.js` + `docs/CEEC.md` — the CEEC corner-memo→edge-recall trainer was
   removed from the app (2026-12-07); the doc explains it and
   `docs/ceec-module-backup.js.txt` holds the removed client module.

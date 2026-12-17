@@ -18,7 +18,7 @@ const sm0 = html.match(/<script>([\s\S]*?)<\/script>/);
 if (!sm0) throw new Error("inline <script> not found");
 const tokens = html.match(/__[A-Z_]+_JSON__/g) || [];
 for (const t of tokens) {
-	const v = { __PAIRS_JSON__: JSON.stringify(DEFAULT_PAIRS), __PIECES_JSON__: JSON.stringify([[1]]), __STORY_JSON__: JSON.stringify({ frags: FRAGMENTS, passive: PASSIVE, active: ACTIVE, adv: ADV, fin: FIN }), __BASE_JSON__: JSON.stringify("/memo-trainer"), __TWISTS_JSON__: JSON.stringify({ words: { CF: "x" }, order: ["F"], prefixes: ["C"] }), __COMMS_JSON__: JSON.stringify({ order: ["A", "B"], names: { A: "UBL", B: "UBR" }, cornerOf: { A: "BLU", B: "BRU" }, algs: { AB: "[R' D' R, U']" } }) }[t];
+	const v = { __PAIRS_JSON__: JSON.stringify(DEFAULT_PAIRS), __PIECES_JSON__: JSON.stringify([[1]]), __STORY_JSON__: JSON.stringify({ frags: FRAGMENTS, passive: PASSIVE, active: ACTIVE, adv: ADV, fin: FIN }), __BASE_JSON__: JSON.stringify("/memo-trainer"), __TWISTS_JSON__: JSON.stringify({ words: { CF: "x" }, order: ["F"], prefixes: ["C"] }), __COMMS_JSON__: JSON.stringify({ order: ["A", "B"], names: { A: "UBL", B: "UBR" }, cornerOf: { A: "BLU", B: "BRU" }, algs: { AB: "[R' D' R, U']" } }), __CN_JSON__: JSON.stringify({ tones: [], pairs: { "11": { h: "今" } }, minimal: [], sandhi: [], mistakes: [], videos: [] }) }[t];
 	if (v === undefined) throw new Error("token served() does not replace: " + t);
 	html = html.replace(t, () => v);
 }
